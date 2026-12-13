@@ -120,6 +120,26 @@ def test_pipeline_move_reordering_and_delete_cleanup(client: TestClient) -> None
         "/api/activities",
         json={"type": "note", "description": "Sole deal note", "deal_id": c["id"]},
     )
+    deals_list = client.get("/api/deals").json()
+    c_listed = next(d for d in deals_list if d["id"] == c["id"])
+    assert c_listed["activities_count"] == 2
+    assert c_listed["sole_activities_count"] == 1
+
     deleted = client.delete(f"/api/deals/{c['id']}").json()
     assert deleted["deleted_activities"] == 1
     assert deleted["unlinked_activities"] == 1  # The stage_change activity shared with contact
+
+    # Moving a future-dated open deal to Won sets actual close_date to today
+    future_deal = client.post(
+        "/api/deals",
+        json={
+            "name": "Future Close Deal",
+            "stage": "Negotiation",
+            "value": 12000,
+            "close_date": (date.today() + timedelta(days=45)).isoformat(),
+        },
+    ).json()
+    won_moved = client.patch(
+        f"/api/deals/{future_deal['id']}/move", json={"stage": "Won", "position": 0}
+    ).json()
+    assert won_moved["close_date"] == date.today().isoformat()

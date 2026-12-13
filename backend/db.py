@@ -115,13 +115,16 @@ def utcnow() -> datetime:
 def get_database_url(db_url: str | None = None) -> str:
     if db_url:
         return db_url
+    env_path = os.environ.get("ACCOUNTABLE_DB_PATH")
+    if env_path:
+        db_path = Path(env_path).expanduser().resolve()
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        return f"sqlite:///{db_path.as_posix()}"
     env_url = os.environ.get("DATABASE_URL")
     if env_url:
         return env_url
-    env_path = os.environ.get("ACCOUNTABLE_DB_PATH")
-    db_path = Path(env_path).expanduser().resolve() if env_path else DEFAULT_DB_PATH
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    return f"sqlite:///{db_path.as_posix()}"
+    DEFAULT_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    return f"sqlite:///{DEFAULT_DB_PATH.as_posix()}"
 
 
 def create_db_engine(db_url: str | None = None) -> Engine:

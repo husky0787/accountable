@@ -6,6 +6,7 @@ import {
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
+  type FilterFnOption,
   type SortingState,
 } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
@@ -19,6 +20,7 @@ interface DataTableProps<TData> {
   emptyTitle?: string;
   emptySubtitle?: string;
   hideSearch?: boolean;
+  globalFilterFn?: FilterFnOption<TData>;
 }
 
 export function DataTable<TData>({
@@ -30,6 +32,7 @@ export function DataTable<TData>({
   emptyTitle = 'No matching records',
   emptySubtitle = 'Adjust your search or add a new record to get started.',
   hideSearch = false,
+  globalFilterFn,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = useState<SortingState>(initialSorting);
   const [globalFilter, setGlobalFilter] = useState('');
@@ -43,6 +46,7 @@ export function DataTable<TData>({
     },
     onSortingChange: setSorting,
     onGlobalFilterChange: setGlobalFilter,
+    ...(globalFilterFn ? { globalFilterFn } : {}),
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),

@@ -65,10 +65,14 @@ export function DealsPage({ refreshKey = 0 }: DealsPageProps) {
   async function handleDelete() {
     if (!deleteTarget) return;
     setDeleting(true);
+    setError(null);
     try {
       await api.deals.delete(deleteTarget.id);
       setDeleteTarget(null);
       await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to delete deal.');
+      setDeleteTarget(null);
     } finally {
       setDeleting(false);
     }
@@ -168,13 +172,24 @@ export function DealsPage({ refreshKey = 0 }: DealsPageProps) {
 
   const deleteImpacts = useMemo(() => {
     if (!deleteTarget) return [];
-    const count = deleteTarget.activities_count ?? 0;
-    if (count === 0) {
-      return ['No linked activities are affected.'];
+    const total = deleteTarget.activities_count ?? 0;
+    const sole = deleteTarget.sole_activities_count ?? 0;
+    const shared = Math.max(0, total - sole);
+    const lines: string[] = [];
+    if (sole > 0) {
+      lines.push(
+        `${sole} deal-only activit${sole === 1 ? 'y' : 'ies'} will be permanently deleted.`,
+      );
     }
-    return [
-      `${count} linked activit${count === 1 ? 'y' : 'ies'} will be deleted if tied only to this deal, or kept on their contact.`,
-    ];
+    if (shared > 0) {
+      lines.push(
+        `${shared} shared activit${shared === 1 ? 'y' : 'ies'} will remain on their contact (unlinked from this deal).`,
+      );
+    }
+    if (lines.length === 0) {
+      lines.push('No linked activities are affected.');
+    }
+    return lines;
   }, [deleteTarget]);
 
   return (

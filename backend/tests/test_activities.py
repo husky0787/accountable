@@ -68,3 +68,47 @@ def test_activities_crud_and_followup_toggle(client: TestClient) -> None:
     assert client.get("/api/dashboard").json()["follow_ups"] == []
     deal_detail = client.get(f"/api/deals/{deal['id']}").json()
     assert all(a["id"] != email["id"] for a in deal_detail["activities"])
+
+
+def test_activities_security_and_utc_normalization(client: TestClient) -> None:
+    contact = client.post("/api/contacts", json={"name": "Mina Park"}).json()
+    deal = client.post(
+        "/api/deals",
+        json={"name": "Mina Deal", "contact_id": contact["id"], "stage": "New", "value": 5000},
+    ).json()
+
+    # Reject forging stage_change via POST /api/activities
+    forged = client.post(
+        "/api/activities",
+        json={"type": "stage_change", "description": "Fake move", "deal_id": deal["id"]},
+    )
+    assert forged.status_code == 422
+
+    # Reject orphan activity with neither contact_id nor deal_id
+    orphan = client.post(
+        "/api/activities",
+        json={"type": "note", "description": "Unlinked note"},
+    )
+    assert orphan.status_code == 422
+
+    # Reject editing an automatic stage_change activity
+    client.put(f"/api/deals/{deal['id']}", json={"stage": "Qualified"})
+    stage_act = client.get(f"/api/deals/{deal['id']}").json()["activities"][0]
+    edit_res = client.put(
+        f"/api/activities/{stage_act['id']}",
+        json={"description": "Tampered stage change"},
+    )
+    assert edit_res.status_code == 400
+
+    # Timezone-aware occurred_at is converted to UTC before storing
+    tz_act = client.post(
+        "/api/activities",
+        json={
+            "type": "call",
+            "description": "APAC call",
+            "contact_id": contact["id"],
+            "occurred_at": "2026-06-15T18:00:00+08:00",
+        },
+    )
+    assert tz_act.status_code == 201
+    assert tz_act.json()["occurred_at"] == "2026-06-15T10:00:00"

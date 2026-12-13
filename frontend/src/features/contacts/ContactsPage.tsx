@@ -70,10 +70,14 @@ export function ContactsPage() {
   async function handleDelete() {
     if (!deleteTarget) return;
     setDeleting(true);
+    setError(null);
     try {
       await api.contacts.delete(deleteTarget.id);
       setDeleteTarget(null);
       await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to delete contact.');
+      setDeleteTarget(null);
     } finally {
       setDeleting(false);
     }
@@ -157,16 +161,23 @@ export function ContactsPage() {
   const deleteImpacts = useMemo(() => {
     if (!deleteTarget) return [];
     const dealsCount = deleteTarget.deals_count ?? 0;
-    const activitiesCount = deleteTarget.activities_count ?? 0;
+    const totalActivities = deleteTarget.activities_count ?? 0;
+    const soleActivities = deleteTarget.sole_activities_count ?? 0;
+    const sharedActivities = Math.max(0, totalActivities - soleActivities);
     const lines: string[] = [];
     if (dealsCount > 0) {
       lines.push(
         `${dealsCount} linked deal${dealsCount === 1 ? '' : 's'} will remain in your CRM without a main contact.`,
       );
     }
-    if (activitiesCount > 0) {
+    if (soleActivities > 0) {
       lines.push(
-        `${activitiesCount} linked activit${activitiesCount === 1 ? 'y' : 'ies'} will be deleted if tied only to this contact, or kept on their deal.`,
+        `${soleActivities} contact-only activit${soleActivities === 1 ? 'y' : 'ies'} will be permanently deleted.`,
+      );
+    }
+    if (sharedActivities > 0) {
+      lines.push(
+        `${sharedActivities} shared activit${sharedActivities === 1 ? 'y' : 'ies'} will remain on their deal (unlinked from this contact).`,
       );
     }
     if (lines.length === 0) {

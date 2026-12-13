@@ -29,6 +29,17 @@ test('Contacts CRUD, status filter pills, search, sort, detail timeline, and del
 
   await page.getByRole('button', { name: 'All', exact: true }).click();
 
+  // Search and sort contacts table
+  const search = page.getByPlaceholder('Search contacts...');
+  await search.fill('Jordan Morales');
+  await expect(page.getByRole('link', { name: 'Jordan Morales' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Hannah Lindqvist' })).toHaveCount(0);
+  await search.clear();
+
+  await page.getByRole('button', { name: 'Name' }).click();
+  const firstRowText = await page.locator('tbody tr').first().textContent();
+  expect(firstRowText).toContain('Tessa Holloway');
+
   // Edit contact
   await page.getByRole('button', { name: 'Edit Jordan Morales' }).click();
   await page.getByLabel('Status', { exact: true }).selectOption('customer');

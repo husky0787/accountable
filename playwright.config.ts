@@ -31,7 +31,24 @@ function detectBrowserChannel(): 'chrome' | 'msedge' | undefined {
     }
     return undefined;
   }
-  return 'chrome';
+  if (process.platform === 'darwin') {
+    if (fs.existsSync('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')) {
+      return 'chrome';
+    }
+    if (fs.existsSync('/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge')) {
+      return 'msedge';
+    }
+    return undefined;
+  }
+  const linuxChrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'];
+  if (linuxChrome.some((p) => fs.existsSync(p))) {
+    return 'chrome';
+  }
+  const linuxEdge = ['/usr/bin/microsoft-edge', '/usr/bin/microsoft-edge-stable'];
+  if (linuxEdge.some((p) => fs.existsSync(p))) {
+    return 'msedge';
+  }
+  return undefined;
 }
 
 const channel = detectBrowserChannel();
@@ -57,6 +74,7 @@ export default defineConfig({
       timeout: 30_000,
       env: {
         ...process.env,
+        DATABASE_URL: '',
         ACCOUNTABLE_DB_PATH: testDbPath,
       },
     },

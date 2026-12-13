@@ -59,5 +59,13 @@ test('Activities logging, editing, deleting, follow-ups on Dashboard, and persis
   await expect(page.getByText('Sent final contract appendix')).toHaveCount(0);
   await expect(page.getByText('Confirm plant inspection schedule')).toBeVisible();
 
+  // Also log an activity directly on a Deal detail page
+  await page.getByRole('link', { name: 'Deals' }).click();
+  await page.getByRole('link', { name: 'Helios Quality Audit Suite' }).click();
+  await page.getByLabel('Type').selectOption('note');
+  await page.getByLabel('Activity details').fill('Confirmed plant QA checklist with engineering');
+  await page.getByRole('button', { name: /\+ Log activity/i }).click();
+  await expect(page.getByText('Confirmed plant QA checklist with engineering')).toBeVisible();
+
   errors.assertClean();
 });

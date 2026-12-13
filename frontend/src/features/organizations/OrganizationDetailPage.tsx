@@ -4,10 +4,14 @@ import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import { api, type OrganizationDetail, type OrganizationPayload } from '../../api';
 import { ContactStatusBadge, OverdueBadge, StageBadge } from '../../components/Badges';
 import { ConfirmDeleteModal } from '../../components/Modal';
-import { formatCalendarDate, formatCurrency } from '../../format';
+import { formatCalendarDate, formatCurrency, isSafeHttpUrl } from '../../format';
 import { OrganizationModal } from './OrganizationModal';
 
-export function OrganizationDetailPage() {
+interface OrganizationDetailPageProps {
+  refreshKey?: number;
+}
+
+export function OrganizationDetailPage({ refreshKey = 0 }: OrganizationDetailPageProps) {
   const { id } = useParams();
   const navigate = useNavigate();
   const orgId = Number(id);
@@ -15,6 +19,7 @@ export function OrganizationDetailPage() {
   const [org, setOrg] = useState<OrganizationDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -33,7 +38,7 @@ export function OrganizationDetailPage() {
 
   useEffect(() => {
     void loadOrg();
-  }, [loadOrg]);
+  }, [loadOrg, refreshKey]);
 
   async function handleSave(payload: OrganizationPayload) {
     await api.organizations.update(orgId, payload);
@@ -42,9 +47,13 @@ export function OrganizationDetailPage() {
 
   async function handleDelete() {
     setDeleting(true);
+    setActionError(null);
     try {
       await api.organizations.delete(orgId);
       navigate('/organizations');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to delete organization.');
+      setDeleteOpen(false);
     } finally {
       setDeleting(false);
     }
@@ -89,6 +98,8 @@ export function OrganizationDetailPage() {
         </div>
       </div>
 
+      {actionError && <div className="error-banner">{actionError}</div>}
+
       <div className="detail-grid">
         <section className="panel">
           <h2 className="panel-title">Account details</h2>
@@ -100,17 +111,17 @@ export function OrganizationDetailPage() {
             <div className="meta-row">
               <span className="meta-label">Website</span>
               <span className="meta-value">
-                {org.website ? (
+                {isSafeHttpUrl(org.website) ? (
                   <a
-                    href={org.website}
+                    href={org.website!}
                     target="_blank"
                     rel="noreferrer"
                     style={{ color: 'var(--cerulean)' }}
                   >
-                    {org.website.replace(/^https?:\/\//, '')}
+                    {org.website!.replace(/^https?:\/\//, '')}
                   </a>
                 ) : (
-                  '—'
+                  org.website ?? '—'
                 )}
               </span>
             </div>

@@ -47,12 +47,15 @@ export default function App() {
       <Layout onNewDeal={() => setNewDealOpen(true)}>
         <Routes>
           <Route path="/" element={<DashboardPage refreshKey={refreshKey} />} />
-          <Route path="/organizations" element={<OrganizationsPage />} />
-          <Route path="/organizations/:id" element={<OrganizationDetailPage />} />
+          <Route path="/organizations" element={<OrganizationsPage refreshKey={refreshKey} />} />
+          <Route
+            path="/organizations/:id"
+            element={<OrganizationDetailPage refreshKey={refreshKey} />}
+          />
           <Route path="/contacts" element={<ContactsPage />} />
-          <Route path="/contacts/:id" element={<ContactDetailPage />} />
+          <Route path="/contacts/:id" element={<ContactDetailPage refreshKey={refreshKey} />} />
           <Route path="/deals" element={<DealsPage refreshKey={refreshKey} />} />
-          <Route path="/deals/:id" element={<DealDetailPage />} />
+          <Route path="/deals/:id" element={<DealDetailPage refreshKey={refreshKey} />} />
           <Route path="/pipeline" element={<PipelinePage refreshKey={refreshKey} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

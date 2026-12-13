@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import Connection, delete, insert, select, update
 
 from backend.db import activities, contacts, deals, utcnow
@@ -13,12 +13,19 @@ ACTIVITY_TYPES = ("note", "call", "email", "stage_change")
 MANUAL_ACTIVITY_TYPES = ("note", "call", "email")
 
 ActivityType = Literal["note", "call", "email", "stage_change"]
+ManualActivityType = Literal["note", "call", "email"]
 
 router = APIRouter(prefix="/api/activities", tags=["activities"])
 
 
+def _to_naive_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is not None:
+        return dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
+
+
 class ActivityCreate(BaseModel):
-    type: ActivityType = "note"
+    type: ManualActivityType = "note"
     description: str = Field(..., min_length=1)
     occurred_at: datetime | None = None
     contact_id: int | None = None
@@ -34,9 +41,15 @@ class ActivityCreate(BaseModel):
             raise ValueError("Description cannot be empty")
         return cleaned
 
+    @model_validator(mode="after")
+    def require_target_link(self) -> ActivityCreate:
+        if self.contact_id is None and self.deal_id is None:
+            raise ValueError("Activity must be linked to a contact or a deal")
+        return self
+
 
 class ActivityUpdate(BaseModel):
-    type: ActivityType | None = None
+    type: ManualActivityType | None = None
     description: str | None = None
     occurred_at: datetime | None = None
     contact_id: int | None = None
@@ -152,11 +165,7 @@ def _validate_links(conn: Connection, contact_id: int | None, deal_id: int | Non
 def create_activity(payload: ActivityCreate, request: Request) -> dict:
     engine = request.app.state.engine
     now = utcnow()
-    occurred_at = (
-        payload.occurred_at.replace(tzinfo=None)
-        if payload.occurred_at is not None
-        else now
-    )
+    occurred_at = _to_naive_utc(payload.occurred_at) if payload.occurred_at is not None else now
 
     with engine.begin() as conn:
         _validate_links(conn, payload.contact_id, payload.deal_id)
@@ -191,6 +200,11 @@ def update_activity(activity_id: int, payload: ActivityUpdate, request: Request)
         if existing is None:
             raise HTTPException(status_code=404, detail="Activity not found")
 
+        if existing["type"] == "stage_change":
+            raise HTTPException(
+                status_code=400, detail="Automatic stage change activities cannot be edited"
+            )
+
         fields = payload.model_fields_set
         values: dict = {"updated_at": now}
 
@@ -199,13 +213,20 @@ def update_activity(activity_id: int, payload: ActivityUpdate, request: Request)
         if "description" in fields and payload.description is not None:
             values["description"] = payload.description
         if "occurred_at" in fields and payload.occurred_at is not None:
-            values["occurred_at"] = payload.occurred_at.replace(tzinfo=None)
+            values["occurred_at"] = _to_naive_utc(payload.occurred_at)
         if "contact_id" in fields:
             _validate_links(conn, payload.contact_id, None)
             values["contact_id"] = payload.contact_id
         if "deal_id" in fields:
             _validate_links(conn, None, payload.deal_id)
             values["deal_id"] = payload.deal_id
+
+        final_contact_id = values["contact_id"] if "contact_id" in values else existing["contact_id"]
+        final_deal_id = values["deal_id"] if "deal_id" in values else existing["deal_id"]
+        if final_contact_id is None and final_deal_id is None:
+            raise HTTPException(
+                status_code=422, detail="Activity must be linked to a contact or a deal"
+            )
         if "follow_up_date" in fields:
             values["follow_up_date"] = payload.follow_up_date
         if "follow_up_done" in fields and payload.follow_up_done is not None:

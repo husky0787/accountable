@@ -68,6 +68,10 @@ describe('DealModal', () => {
     expect(probInput).toHaveValue(40);
 
     await user.clear(probInput);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(screen.getByText('Probability must be between 0 and 100.')).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+
     await user.type(probInput, '65');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Contact, Deal, DealPayload, DealStage, Organization } from '../../api';
 import { Modal } from '../../components/Modal';
-import { DEAL_STAGES, STAGE_DEFAULT_PROBABILITIES } from '../../format';
+import { DEAL_STAGES, STAGE_DEFAULT_PROBABILITIES, getLocalTodayIso } from '../../format';
 
 interface DealModalProps {
   open: boolean;
@@ -50,6 +50,12 @@ export function DealModal({
   function handleStageChange(nextStage: DealStage) {
     setStage(nextStage);
     setProbability(String(STAGE_DEFAULT_PROBABILITIES[nextStage]));
+    if (nextStage === 'Won' || nextStage === 'Lost') {
+      const todayIso = getLocalTodayIso();
+      if (!closeDate || closeDate > todayIso) {
+        setCloseDate(todayIso);
+      }
+    }
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -60,11 +66,15 @@ export function DealModal({
     }
 
     const numericValue = value === '' ? 0 : Number(value);
-    const numericProb = Number(probability);
     if (!Number.isFinite(numericValue) || numericValue < 0) {
       setError('Deal value must be $0 or greater.');
       return;
     }
+    if (probability.trim() === '') {
+      setError('Probability must be between 0 and 100.');
+      return;
+    }
+    const numericProb = Number(probability);
     if (!Number.isFinite(numericProb) || numericProb < 0 || numericProb > 100) {
       setError('Probability must be between 0 and 100.');
       return;

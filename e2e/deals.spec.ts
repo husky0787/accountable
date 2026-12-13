@@ -41,6 +41,13 @@ test('Deals CRUD, overdue badge, custom probability persistence, stage-change au
   await expect(page.locator('.meta-row', { hasText: 'Probability' })).toContainText('50%');
   await expect(page.getByText('Moved from Qualified to Proposal')).toBeVisible();
 
+  // Quick-edit value and probability inline on deal detail card
+  await page.getByLabel('Quick value ($)').fill('52000');
+  await page.getByLabel('Quick prob (%)').fill('65');
+  await page.getByRole('button', { name: 'Update' }).click();
+  await expect(page.locator('.meta-row', { hasText: 'Value' })).toContainText('$52,000');
+  await expect(page.locator('.meta-row', { hasText: 'Probability' })).toContainText('65%');
+
   // Delete with confirmation
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   const deleteDialog = page.getByRole('dialog', { name: 'Delete Summit Cooling Retrofit' });

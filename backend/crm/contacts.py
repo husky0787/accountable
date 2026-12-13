@@ -60,6 +60,7 @@ def _serialize_contact(
     organization_name: str | None = None,
     deals_count: int = 0,
     activities_count: int = 0,
+    sole_activities_count: int = 0,
 ) -> dict:
     return {
         "id": row["id"],
@@ -72,6 +73,7 @@ def _serialize_contact(
         "status": row["status"],
         "deals_count": int(deals_count),
         "activities_count": int(activities_count),
+        "sole_activities_count": int(sole_activities_count),
         "created_at": row["created_at"].isoformat(),
         "updated_at": row["updated_at"].isoformat(),
     }
@@ -97,15 +99,27 @@ def list_contacts(
         .group_by(activities.c.contact_id)
         .subquery()
     )
+    sole_act_subq = (
+        select(activities.c.contact_id, func.count(activities.c.id).label("sole_activities_count"))
+        .where(activities.c.deal_id.is_(None))
+        .group_by(activities.c.contact_id)
+        .subquery()
+    )
 
     org_name_col = organizations.c.name.label("organization_name")
     deals_count_col = func.coalesce(deals_subq.c.deals_count, 0).label("deals_count")
     act_count_col = func.coalesce(act_subq.c.activities_count, 0).label("activities_count")
+    sole_act_count_col = func.coalesce(sole_act_subq.c.sole_activities_count, 0).label(
+        "sole_activities_count"
+    )
 
-    stmt = select(contacts, org_name_col, deals_count_col, act_count_col).select_from(
+    stmt = select(
+        contacts, org_name_col, deals_count_col, act_count_col, sole_act_count_col
+    ).select_from(
         contacts.outerjoin(organizations, contacts.c.organization_id == organizations.c.id)
         .outerjoin(deals_subq, contacts.c.id == deals_subq.c.contact_id)
         .outerjoin(act_subq, contacts.c.id == act_subq.c.contact_id)
+        .outerjoin(sole_act_subq, contacts.c.id == sole_act_subq.c.contact_id)
     )
 
     if status_filter and status_filter.strip().lower() in CONTACT_STATUSES:
@@ -145,6 +159,7 @@ def list_contacts(
             organization_name=row["organization_name"],
             deals_count=row["deals_count"],
             activities_count=row["activities_count"],
+            sole_activities_count=row["sole_activities_count"],
         )
         for row in rows
     ]
@@ -249,8 +264,8 @@ def get_contact(contact_id: int, request: Request) -> dict:
         organization_name=org["name"] if org else None,
         deals_count=len(linked_deals),
         activities_count=len(timeline_rows),
+        sole_activities_count=sole_activities_count,
     )
-    result["sole_activities_count"] = sole_activities_count
     result["organization"] = org
     result["deals"] = [
         {
@@ -334,12 +349,18 @@ def update_contact(contact_id: int, payload: ContactUpdate, request: Request) ->
             .select_from(activities)
             .where(activities.c.contact_id == contact_id)
         ).scalar_one()
+        sole_a_count = conn.execute(
+            select(func.count())
+            .select_from(activities)
+            .where(and_(activities.c.contact_id == contact_id, activities.c.deal_id.is_(None)))
+        ).scalar_one()
 
     return _serialize_contact(
         dict(row),
         organization_name=org_name,
         deals_count=d_count,
         activities_count=a_count,
+        sole_activities_count=sole_a_count,
     )
 
 

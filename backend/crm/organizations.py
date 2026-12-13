@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, field_validator
@@ -11,6 +12,18 @@ from backend.db import contacts, deals, organizations, utcnow
 OPEN_STAGES = ("New", "Qualified", "Proposal", "Negotiation")
 
 router = APIRouter(prefix="/api/organizations", tags=["organizations"])
+
+
+def _validate_website(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ValueError("Website must start with http:// or https://")
+    return cleaned
 
 
 class OrganizationCreate(BaseModel):
@@ -26,6 +39,11 @@ class OrganizationCreate(BaseModel):
         if not cleaned:
             raise ValueError("Organization name is required")
         return cleaned
+
+    @field_validator("website")
+    @classmethod
+    def validate_website(cls, value: str | None) -> str | None:
+        return _validate_website(value)
 
 
 class OrganizationUpdate(BaseModel):
@@ -43,6 +61,11 @@ class OrganizationUpdate(BaseModel):
         if not cleaned:
             raise ValueError("Organization name cannot be empty")
         return cleaned
+
+    @field_validator("website")
+    @classmethod
+    def validate_website(cls, value: str | None) -> str | None:
+        return _validate_website(value)
 
 
 def _serialize_org(row: dict, *, contacts_count: int = 0, deals_count: int = 0) -> dict:

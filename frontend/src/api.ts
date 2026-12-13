@@ -30,6 +30,7 @@ export interface Contact {
   status: ContactStatus;
   deals_count?: number;
   activities_count?: number;
+  sole_activities_count?: number;
   created_at: string;
   updated_at: string;
 }
@@ -61,6 +62,7 @@ export interface Deal {
   is_overdue: boolean;
   position: number;
   activities_count?: number;
+  sole_activities_count?: number;
   created_at?: string;
   updated_at?: string;
 }

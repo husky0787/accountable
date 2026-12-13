@@ -35,6 +35,7 @@ export function Timeline({
 
   const [deleteTarget, setDeleteTarget] = useState<Activity | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -68,19 +69,40 @@ export function Timeline({
   }
 
   async function saveEdit(item: Activity) {
-    if (!editDesc.trim()) return;
-    await onUpdate(item.id, {
-      description: editDesc.trim(),
-      follow_up_date: editFollowUpDate || null,
-    });
-    setEditingId(null);
+    if (!editDesc.trim()) {
+      setActionError('Activity description cannot be empty.');
+      return;
+    }
+    setActionError(null);
+    try {
+      await onUpdate(item.id, {
+        description: editDesc.trim(),
+        follow_up_date: editFollowUpDate || null,
+      });
+      setEditingId(null);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to update activity.');
+    }
+  }
+
+  async function toggleFollowUp(item: Activity) {
+    setActionError(null);
+    try {
+      await onUpdate(item.id, { follow_up_done: !item.follow_up_done });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to update follow-up.');
+    }
   }
 
   async function confirmDelete() {
     if (!deleteTarget) return;
     setDeleting(true);
+    setActionError(null);
     try {
       await onDelete(deleteTarget.id);
+      setDeleteTarget(null);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to delete activity.');
       setDeleteTarget(null);
     } finally {
       setDeleting(false);
@@ -131,6 +153,8 @@ export function Timeline({
         </div>
       </form>
 
+      {actionError && <div className="error-banner">{actionError}</div>}
+
       {activities.length === 0 ? (
         <div className="empty-state">
           <div className="empty-state-quote">No activity logged yet</div>
@@ -161,7 +185,7 @@ export function Timeline({
                     )}
                   </div>
                   <div className="row-actions">
-                    {!isEditing && (
+                    {!isEditing && item.type !== 'stage_change' && (
                       <button
                         type="button"
                         className="btn-ghost btn-sm"
@@ -239,9 +263,7 @@ export function Timeline({
                         type="checkbox"
                         className="followup-checkbox"
                         checked={item.follow_up_done}
-                        onChange={() =>
-                          void onUpdate(item.id, { follow_up_done: !item.follow_up_done })
-                        }
+                        onChange={() => void toggleFollowUp(item)}
                       />
                       <span
                         style={{

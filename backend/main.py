@@ -16,17 +16,17 @@ from backend.seed import seed_if_empty
 
 
 def create_app(engine: Engine | None = None, *, seed_on_startup: bool = True) -> FastAPI:
-    db_engine = engine or create_db_engine()
-
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        db_engine = app.state.engine or create_db_engine()
+        app.state.engine = db_engine
         init_db(db_engine)
         if seed_on_startup:
             seed_if_empty(db_engine)
         yield
 
     app = FastAPI(title="Accountable API", version="0.1.0", lifespan=lifespan)
-    app.state.engine = db_engine
+    app.state.engine = engine
 
     app.add_middleware(
         CORSMiddleware,

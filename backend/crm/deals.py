@@ -79,6 +79,7 @@ def _serialize_deal(
     organization_name: str | None = None,
     contact_name: str | None = None,
     activities_count: int = 0,
+    sole_activities_count: int = 0,
 ) -> dict:
     value = float(row["value"])
     probability = int(row["probability"])
@@ -98,6 +99,7 @@ def _serialize_deal(
         "is_overdue": is_deal_overdue(row["stage"], close_date),
         "position": int(row["position"]),
         "activities_count": int(activities_count),
+        "sole_activities_count": int(sole_activities_count),
         "created_at": row["created_at"].isoformat(),
         "updated_at": row["updated_at"].isoformat(),
     }
@@ -137,11 +139,17 @@ def _fetch_enriched_deal(conn: Connection, deal_id: int) -> dict | None:
     act_count = conn.execute(
         select(func.count()).select_from(activities).where(activities.c.deal_id == deal_id)
     ).scalar_one()
+    sole_act_count = conn.execute(
+        select(func.count())
+        .select_from(activities)
+        .where(and_(activities.c.deal_id == deal_id, activities.c.contact_id.is_(None)))
+    ).scalar_one()
     return _serialize_deal(
         dict(row),
         organization_name=row["organization_name"],
         contact_name=row["contact_name"],
         activities_count=act_count,
+        sole_activities_count=sole_act_count,
     )
 
 
@@ -175,14 +183,26 @@ def list_deals(
         .group_by(activities.c.deal_id)
         .subquery()
     )
+    sole_act_subq = (
+        select(activities.c.deal_id, func.count(activities.c.id).label("sole_activities_count"))
+        .where(activities.c.contact_id.is_(None))
+        .group_by(activities.c.deal_id)
+        .subquery()
+    )
     org_name_col = organizations.c.name.label("organization_name")
     contact_name_col = contacts.c.name.label("contact_name")
     act_count_col = func.coalesce(act_subq.c.activities_count, 0).label("activities_count")
+    sole_act_count_col = func.coalesce(sole_act_subq.c.sole_activities_count, 0).label(
+        "sole_activities_count"
+    )
 
-    stmt = select(deals, org_name_col, contact_name_col, act_count_col).select_from(
+    stmt = select(
+        deals, org_name_col, contact_name_col, act_count_col, sole_act_count_col
+    ).select_from(
         deals.outerjoin(organizations, deals.c.organization_id == organizations.c.id)
         .outerjoin(contacts, deals.c.contact_id == contacts.c.id)
         .outerjoin(act_subq, deals.c.id == act_subq.c.deal_id)
+        .outerjoin(sole_act_subq, deals.c.id == sole_act_subq.c.deal_id)
     )
 
     if stage and stage in DEAL_STAGES:
@@ -223,6 +243,7 @@ def list_deals(
             organization_name=row["organization_name"],
             contact_name=row["contact_name"],
             activities_count=row["activities_count"],
+            sole_activities_count=row["sole_activities_count"],
         )
         for row in rows
     ]
@@ -368,6 +389,13 @@ def update_deal(deal_id: int, payload: DealUpdate, request: Request) -> dict:
             else:
                 values["probability"] = STAGE_DEFAULT_PROBABILITIES[new_stage]
 
+            if (
+                new_stage in ("Won", "Lost")
+                and "close_date" not in fields
+                and (existing["close_date"] is None or existing["close_date"] > date.today())
+            ):
+                values["close_date"] = date.today()
+
             # Move to end of new stage and compact old stage.
             old_ids = [did for did in _stage_deal_ids(conn, old_stage) if did != deal_id]
             new_ids = _stage_deal_ids(conn, new_stage)
@@ -416,16 +444,18 @@ def move_deal(deal_id: int, payload: DealMove, request: Request) -> dict:
             target_idx = min(max(payload.position, 0), len(new_ordered))
             new_ordered.insert(target_idx, deal_id)
 
-            conn.execute(
-                update(deals)
-                .where(deals.c.id == deal_id)
-                .values(
-                    stage=new_stage,
-                    probability=STAGE_DEFAULT_PROBABILITIES[new_stage],
-                    position=target_idx,
-                    updated_at=now,
-                )
-            )
+            move_values: dict = {
+                "stage": new_stage,
+                "probability": STAGE_DEFAULT_PROBABILITIES[new_stage],
+                "position": target_idx,
+                "updated_at": now,
+            }
+            if new_stage in ("Won", "Lost") and (
+                existing["close_date"] is None or existing["close_date"] > date.today()
+            ):
+                move_values["close_date"] = date.today()
+
+            conn.execute(update(deals).where(deals.c.id == deal_id).values(**move_values))
             _reindex_stage(conn, old_ordered)
             _reindex_stage(conn, new_ordered)
 

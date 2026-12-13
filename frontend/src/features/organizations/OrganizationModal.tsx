@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Organization, OrganizationPayload } from '../../api';
 import { Modal } from '../../components/Modal';
+import { isSafeHttpUrl } from '../../format';
 
 interface OrganizationModalProps {
   open: boolean;
@@ -35,6 +36,11 @@ export function OrganizationModal({
     event.preventDefault();
     if (!name.trim()) {
       setError('Organization name is required.');
+      return;
+    }
+    const trimmedWebsite = website.trim();
+    if (trimmedWebsite && !isSafeHttpUrl(trimmedWebsite)) {
+      setError('Website must start with http:// or https://.');
       return;
     }
     setSaving(true);

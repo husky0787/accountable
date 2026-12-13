@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import {
@@ -17,7 +17,11 @@ import { Timeline } from '../../components/Timeline';
 import { DEAL_STAGES, formatCalendarDate, formatCurrency } from '../../format';
 import { DealModal } from './DealModal';
 
-export function DealDetailPage() {
+interface DealDetailPageProps {
+  refreshKey?: number;
+}
+
+export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
   const { id } = useParams();
   const navigate = useNavigate();
   const dealId = Number(id);
@@ -27,6 +31,10 @@ export function DealDetailPage() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [quickValue, setQuickValue] = useState('');
+  const [quickProb, setQuickProb] = useState('');
+  const [savingQuick, setSavingQuick] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -40,6 +48,8 @@ export function DealDetailPage() {
         api.contacts.list(),
       ]);
       setDeal(detail);
+      setQuickValue(String(detail.value));
+      setQuickProb(String(detail.probability));
       setOrganizations(orgs);
       setContacts(contactList);
     } catch (err) {
@@ -51,7 +61,7 @@ export function DealDetailPage() {
 
   useEffect(() => {
     void loadDeal();
-  }, [loadDeal]);
+  }, [loadDeal, refreshKey]);
 
   async function handleSave(payload: DealPayload & { name: string }) {
     await api.deals.update(dealId, payload);
@@ -60,15 +70,52 @@ export function DealDetailPage() {
 
   async function handleQuickStageChange(nextStage: DealStage) {
     if (!deal || nextStage === deal.stage) return;
-    await api.deals.update(dealId, { stage: nextStage });
-    await loadDeal();
+    setActionError(null);
+    try {
+      await api.deals.update(dealId, { stage: nextStage });
+      await loadDeal();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to update deal stage.');
+    }
+  }
+
+  async function handleQuickMetricsSave(event: FormEvent) {
+    event.preventDefault();
+    if (!deal) return;
+    const numericValue = quickValue.trim() === '' ? NaN : Number(quickValue);
+    const numericProb = quickProb.trim() === '' ? NaN : Number(quickProb);
+    if (!Number.isFinite(numericValue) || numericValue < 0) {
+      setActionError('Deal value must be $0 or greater.');
+      return;
+    }
+    if (!Number.isFinite(numericProb) || numericProb < 0 || numericProb > 100) {
+      setActionError('Probability must be between 0 and 100.');
+      return;
+    }
+    setSavingQuick(true);
+    setActionError(null);
+    try {
+      await api.deals.update(dealId, {
+        value: numericValue,
+        probability: Math.round(numericProb),
+      });
+      await loadDeal();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to update deal figures.');
+    } finally {
+      setSavingQuick(false);
+    }
   }
 
   async function handleDelete() {
     setDeleting(true);
+    setActionError(null);
     try {
       await api.deals.delete(dealId);
       navigate('/deals');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to delete deal.');
+      setDeleteOpen(false);
     } finally {
       setDeleting(false);
     }
@@ -136,6 +183,8 @@ export function DealDetailPage() {
         </div>
       </div>
 
+      {actionError && <div className="error-banner">{actionError}</div>}
+
       <div className="detail-grid">
         <section className="panel">
           <h2 className="panel-title">Deal summary</h2>
@@ -154,6 +203,52 @@ export function DealDetailPage() {
               ))}
             </select>
           </div>
+
+          <form
+            onSubmit={handleQuickMetricsSave}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+              gap: 10,
+              marginTop: 12,
+            }}
+          >
+            <div className="form-field" style={{ minWidth: 0 }}>
+              <label htmlFor="quick-value">Quick value ($)</label>
+              <input
+                id="quick-value"
+                type="number"
+                min="0"
+                step="100"
+                value={quickValue}
+                onChange={(e) => setQuickValue(e.target.value)}
+                className="mono"
+                style={{ width: '100%' }}
+              />
+            </div>
+            <div className="form-field" style={{ minWidth: 0 }}>
+              <label htmlFor="quick-probability">Quick prob (%)</label>
+              <input
+                id="quick-probability"
+                type="number"
+                min="0"
+                max="100"
+                step="1"
+                value={quickProb}
+                onChange={(e) => setQuickProb(e.target.value)}
+                className="mono"
+                style={{ width: '100%' }}
+              />
+            </div>
+            <button
+              type="submit"
+              className="btn btn-secondary btn-sm"
+              disabled={savingQuick}
+              style={{ gridColumn: '1 / -1' }}
+            >
+              {savingQuick ? 'Saving...' : 'Update'}
+            </button>
+          </form>
 
           <div className="meta-list">
             <div className="meta-row">
@@ -230,6 +325,7 @@ export function DealDetailPage() {
         description="Are you sure you want to remove this deal?"
         impacts={[
           `${deal.sole_activities_count} deal-only activit${deal.sole_activities_count === 1 ? 'y' : 'ies'} will be deleted.`,
+          `${Math.max(0, deal.activities.length - deal.sole_activities_count)} shared activit${Math.max(0, deal.activities.length - deal.sole_activities_count) === 1 ? 'y' : 'ies'} will remain on their contact (unlinked from this deal).`,
         ]}
         confirmLabel="Delete deal"
         busy={deleting}

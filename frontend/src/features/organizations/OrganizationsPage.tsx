@@ -1,13 +1,27 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef, FilterFn } from '@tanstack/react-table';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { api, type Organization, type OrganizationPayload } from '../../api';
 import { DataTable } from '../../components/DataTable';
 import { ConfirmDeleteModal } from '../../components/Modal';
+import { isSafeHttpUrl } from '../../format';
 import { OrganizationModal } from './OrganizationModal';
 
-export function OrganizationsPage() {
+interface OrganizationsPageProps {
+  refreshKey?: number;
+}
+
+const orgGlobalFilter: FilterFn<Organization> = (row, _columnId, filterValue) => {
+  const query = String(filterValue ?? '').trim().toLowerCase();
+  if (!query) return true;
+  const org = row.original;
+  return [org.name, org.industry, org.website, org.notes]
+    .filter((field): field is string => Boolean(field))
+    .some((field) => field.toLowerCase().includes(query));
+};
+
+export function OrganizationsPage({ refreshKey = 0 }: OrganizationsPageProps) {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +45,7 @@ export function OrganizationsPage() {
 
   useEffect(() => {
     void loadOrganizations();
-  }, [loadOrganizations]);
+  }, [loadOrganizations, refreshKey]);
 
   async function handleSave(payload: OrganizationPayload) {
     if (editing) {
@@ -45,10 +59,14 @@ export function OrganizationsPage() {
   async function handleDelete() {
     if (!deleteTarget) return;
     setDeleting(true);
+    setError(null);
     try {
       await api.organizations.delete(deleteTarget.id);
       setDeleteTarget(null);
       await loadOrganizations();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to delete organization.');
+      setDeleteTarget(null);
     } finally {
       setDeleting(false);
     }
@@ -74,17 +92,17 @@ export function OrganizationsPage() {
         accessorKey: 'website',
         header: 'Website',
         cell: ({ row }) =>
-          row.original.website ? (
+          isSafeHttpUrl(row.original.website) ? (
             <a
-              href={row.original.website}
+              href={row.original.website!}
               target="_blank"
               rel="noreferrer"
               style={{ color: 'var(--cerulean)' }}
             >
-              {row.original.website.replace(/^https?:\/\//, '')}
+              {row.original.website!.replace(/^https?:\/\//, '')}
             </a>
           ) : (
-            '—'
+            row.original.website ?? '—'
           ),
       },
       {
@@ -183,6 +201,7 @@ export function OrganizationsPage() {
             columns={columns}
             searchPlaceholder="Search organizations..."
             initialSorting={[{ id: 'name', desc: false }]}
+            globalFilterFn={orgGlobalFilter}
             emptyTitle="No organizations found"
             emptySubtitle="Add a company to track contacts and deals under one account."
           />

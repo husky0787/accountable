@@ -8,6 +8,18 @@ def test_organization_crud_and_validation(client: TestClient) -> None:
     bad = client.post("/api/organizations", json={"industry": "SaaS"})
     assert bad.status_code == 422
 
+    # Unsafe or scheme-less website URL -> 422
+    bad_js = client.post(
+        "/api/organizations",
+        json={"name": "Bad URL Co", "website": "javascript:alert(1)"},
+    )
+    assert bad_js.status_code == 422
+    bad_scheme = client.post(
+        "/api/organizations",
+        json={"name": "No Scheme Co", "website": "example.com"},
+    )
+    assert bad_scheme.status_code == 422
+
     # Unknown ID -> 404
     assert client.get("/api/organizations/9999").status_code == 404
     assert client.put("/api/organizations/9999", json={"name": "Nope"}).status_code == 404

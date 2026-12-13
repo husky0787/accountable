@@ -5,6 +5,7 @@ import {
   formatCurrency,
   isDateOverdue,
   isDealOverdueLocal,
+  isSafeHttpUrl,
   parseLocalDate,
 } from './format';
 
@@ -35,5 +36,14 @@ describe('format helpers', () => {
     expect(isDealOverdueLocal('Proposal', '2026-06-09', refNow)).toBe(true);
     expect(isDealOverdueLocal('Won', '2026-06-09', refNow)).toBe(false);
     expect(isDealOverdueLocal('Lost', '2026-06-09', refNow)).toBe(false);
+  });
+
+  it('validates safe http/https URLs and rejects unsafe schemes', () => {
+    expect(isSafeHttpUrl('https://example.com')).toBe(true);
+    expect(isSafeHttpUrl('http://localhost:8000')).toBe(true);
+    expect(isSafeHttpUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafeHttpUrl('data:text/html,<h1>x</h1>')).toBe(false);
+    expect(isSafeHttpUrl('example.com')).toBe(false);
+    expect(isSafeHttpUrl(null)).toBe(false);
   });
 });

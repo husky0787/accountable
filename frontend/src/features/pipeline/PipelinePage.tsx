@@ -359,7 +359,19 @@ export function PipelinePage({ refreshKey = 0 }: PipelinePageProps) {
       targetStage = overDeal.stage;
       const colDeals = dealsByStage[targetStage];
       const overIndex = colDeals.findIndex((d) => d.id === overDealId);
-      targetPosition = overIndex >= 0 ? overIndex : colDeals.length;
+      if (overIndex < 0) {
+        targetPosition = colDeals.length;
+      } else if (overDeal.stage !== draggedDeal.stage) {
+        const activeRect = active.rect.current.translated;
+        const activeCenterY = activeRect
+          ? activeRect.top + activeRect.height / 2
+          : null;
+        const overMidY = over.rect.top + over.rect.height / 2;
+        const placeAfter = activeCenterY !== null && activeCenterY > overMidY;
+        targetPosition = placeAfter ? overIndex + 1 : overIndex;
+      } else {
+        targetPosition = overIndex;
+      }
     } else {
       return;
     }
@@ -370,6 +382,7 @@ export function PipelinePage({ refreshKey = 0 }: PipelinePageProps) {
 
     // Optimistic update for instant total/expected revenue recalculation
     const previousDeals = deals;
+    setError(null);
     setDeals((prev) => applyDealMove(prev, draggedDealId, targetStage, targetPosition));
 
     try {

@@ -79,9 +79,10 @@ describe('Timeline', () => {
     await user.click(screen.getByRole('checkbox'));
     expect(onUpdate).toHaveBeenCalledWith(1, { follow_up_done: true });
 
-    // Trigger inline edit on second item
+    // Stage change entries cannot be edited; only the manual call entry has an Edit button
     const editButtons = screen.getAllByRole('button', { name: 'Edit activity' });
-    await user.click(editButtons[1]);
+    expect(editButtons).toHaveLength(1);
+    await user.click(editButtons[0]);
     const editArea = screen.getByLabelText('Edit activity description');
     await user.clear(editArea);
     await user.type(editArea, 'Updated pricing call');

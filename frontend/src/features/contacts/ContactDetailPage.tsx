@@ -15,7 +15,11 @@ import { Timeline } from '../../components/Timeline';
 import { formatCalendarDate, formatCurrency } from '../../format';
 import { ContactModal } from './ContactModal';
 
-export function ContactDetailPage() {
+interface ContactDetailPageProps {
+  refreshKey?: number;
+}
+
+export function ContactDetailPage({ refreshKey = 0 }: ContactDetailPageProps) {
   const { id } = useParams();
   const navigate = useNavigate();
   const contactId = Number(id);
@@ -24,6 +28,7 @@ export function ContactDetailPage() {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -46,7 +51,7 @@ export function ContactDetailPage() {
 
   useEffect(() => {
     void loadContact();
-  }, [loadContact]);
+  }, [loadContact, refreshKey]);
 
   async function handleSave(payload: ContactPayload) {
     await api.contacts.update(contactId, payload);
@@ -55,9 +60,13 @@ export function ContactDetailPage() {
 
   async function handleDelete() {
     setDeleting(true);
+    setActionError(null);
     try {
       await api.contacts.delete(contactId);
       navigate('/contacts');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to delete contact.');
+      setDeleteOpen(false);
     } finally {
       setDeleting(false);
     }
@@ -124,6 +133,8 @@ export function ContactDetailPage() {
           </button>
         </div>
       </div>
+
+      {actionError && <div className="error-banner">{actionError}</div>}
 
       <div className="detail-grid">
         <div className="detail-stack">
@@ -226,6 +237,7 @@ export function ContactDetailPage() {
         impacts={[
           `${contact.deals.length} linked deal${contact.deals.length === 1 ? '' : 's'} will remain unlinked.`,
           `${contact.sole_activities_count} contact-only activit${contact.sole_activities_count === 1 ? 'y' : 'ies'} will be deleted.`,
+          `${Math.max(0, contact.activities.length - contact.sole_activities_count)} shared activit${Math.max(0, contact.activities.length - contact.sole_activities_count) === 1 ? 'y' : 'ies'} will remain on their deal (unlinked from this contact).`,
         ]}
         confirmLabel="Delete contact"
         busy={deleting}

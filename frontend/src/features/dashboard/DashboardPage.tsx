@@ -14,6 +14,7 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [completingId, setCompletingId] = useState<number | null>(null);
 
   const loadDashboard = useCallback(async () => {
@@ -34,11 +35,12 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
 
   async function handleCompleteFollowUp(activityId: number) {
     setCompletingId(activityId);
+    setActionError(null);
     try {
       await api.activities.update(activityId, { follow_up_done: true });
       await loadDashboard();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to update follow-up.');
+      setActionError(err instanceof Error ? err.message : 'Unable to update follow-up.');
     } finally {
       setCompletingId(null);
     }
@@ -54,7 +56,7 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
     return <div className="panel loading-state">Loading dashboard...</div>;
   }
 
-  if (error || !data) {
+  if (!data) {
     return <div className="error-banner">{error ?? 'Dashboard data unavailable.'}</div>;
   }
 
@@ -76,6 +78,8 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
         </div>
         <div className="date-chip mono">{todayLabel}</div>
       </div>
+
+      {(actionError || error) && <div className="error-banner">{actionError ?? error}</div>}
 
       {/* Hero Band: 2x2 KPI Ledger + Tapered Sales Funnel */}
       <div className="hero-grid">
@@ -119,7 +123,7 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
             </div>
             <div className="kpi-value mono">{kpis.won_deals_count}</div>
             <div className="kpi-note">
-              Last 6 months · <span className="mono">{formatCurrency(kpis.average_won_value)}</span> avg
+              All won · <span className="mono">{formatCurrency(kpis.average_won_value)}</span> avg
             </div>
           </article>
         </div>

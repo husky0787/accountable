@@ -13,8 +13,9 @@ const envPath =
 
 const tempDbPath = path.join(os.tmpdir(), `accountable-test-${Date.now()}-${process.pid}.db`);
 
+const { DATABASE_URL: _ignoredDatabaseUrl, ...cleanEnv } = process.env;
 const sharedEnv = {
-  ...process.env,
+  ...cleanEnv,
   PATH: envPath,
   ACCOUNTABLE_DB_PATH: tempDbPath,
 };
