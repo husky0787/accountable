@@ -26,7 +26,7 @@ Run all commands from the repository root (works on Mac, Linux, and Windows):
 
 ## Completed Work
 
-- **Specification & Design**: [SPEC.md](SPEC.md), [plan.md](plan.md), and approved **Editorial Calm** mockups in `docs/mockups/` ([mockup-4-editorial-funnel.html](mockups/mockup-4-editorial-funnel.html)).
+- **Specification & Design**: [spec.md](spec.md), the MVP's [intent.md](changes/mvp/intent.md) and [plan.md](changes/mvp/plan.md), and approved **Editorial Calm** mockups in `docs/mockups/` ([mockup-4-editorial-funnel.html](mockups/mockup-4-editorial-funnel.html)).
 - **Backend (`backend/`)**: FastAPI + SQLAlchemy Core (zero raw SQL) with local SQLite (`backend/db.py`, `backend/seed.py`, `backend/main.py`) and domain modules under `backend/crm/` (`organizations`, `contacts`, `deals`, `activities`, `dashboard`).
 - **Frontend (`frontend/`)**: React + TypeScript + Vite with offline bundled fonts (`Instrument Sans`, `Instrument Serif`, `JetBrains Mono`), Editorial Calm light theme (`frontend/src/theme.css`), shared primitives (`Layout`, `DataTable`, `Modal`, `Badges`, `Timeline`), and feature modules (`dashboard` with tapered SVG Sales Funnel + Recharts line/bar charts, `organizations`, `contacts`, `deals`, and `@dnd-kit` 6-column `pipeline`).
 - **Code Review & Hardening (`docs/REVIEW.md`)**:
@@ -39,3 +39,8 @@ Run all commands from the repository root (works on Mac, Linux, and Windows):
   - `frontend/src/`: 8 `vitest` test files (14 tests passing).
   - `e2e/`: 6 Playwright E2E specs (6 tests passing, zero console/page errors).
   - Real-browser walkthrough and Playwright visual comparison against [mockup-4-editorial-funnel.html](mockups/mockup-4-editorial-funnel.html) completed; Dashboard (KPI swatches, tapered funnel guide lines, top-right chart legends, compact horizontal Recent Activity) and Pipeline (`#E7EEF0` columns, solid colored stage pills, white cards, inline summary chips, concise overdue card dates) aligned to match the chosen mockup.
+- **Docs reorganized for future changes (branch `harness`)**: docs only, no code changed.
+  - Moved the MVP's `intent.md` and `plan.md` into [docs/changes/mvp/](changes/mvp/) (relative links in the plan fixed).
+  - Renamed `docs/SPEC.md` to [docs/spec.md](spec.md) and rewrote it to describe the whole product as it stands today, with the problem statement brought in from the intent and nothing pointing to the intent as the authority. It now records current behavior such as closing dates set on Won/Lost, activity validation, follow-up due-soon status, delete counts and exact sample data.
+  - [AGENTS.md](../AGENTS.md): `docs/spec.md` is read first; each change has a folder `docs/changes/<branch name>/` with its `intent.md` and `plan.md`, and only the current change's folder is read.
+  - [REVIEW.md](REVIEW.md): added a line to flag code that `spec.md` doesn't describe.

@@ -1,12 +1,12 @@
 # Accountable MVP — Implementation Plan
 
-This plan translates [intent.md](intent.md), [SPEC.md](SPEC.md), [TECH_STACK.md](TECH_STACK.md), and the approved **Editorial Calm** design ([mockup-4-editorial-funnel.html](mockups/mockup-4-editorial-funnel.html)) into an ordered execution roadmap. Both backend and frontend use lean, cohesive feature/domain modules—avoiding premature pass-through layers while leaving a clean path to add Supabase Auth/Postgres and future Business OS / ERP modules alongside CRM. No application code is written until this plan is approved.
+This plan translates [intent.md](intent.md), [spec.md](../../spec.md), [TECH_STACK.md](../../TECH_STACK.md), and the approved **Editorial Calm** design ([mockup-4-editorial-funnel.html](../../mockups/mockup-4-editorial-funnel.html)) into an ordered execution roadmap. Both backend and frontend use lean, cohesive feature/domain modules—avoiding premature pass-through layers while leaving a clean path to add Supabase Auth/Postgres and future Business OS / ERP modules alongside CRM. No application code is written until this plan is approved.
 
 ---
 
 ## Files that change
 
-All paths are relative to the repository root. `README.md` is intentionally left untouched (course guide per [TECH_STACK.md](TECH_STACK.md)).
+All paths are relative to the repository root. `README.md` is intentionally left untouched (course guide per [TECH_STACK.md](../../TECH_STACK.md)).
 
 ### Root & Cross-Platform Tooling
 - `package.json` *(create)* — Root npm workspace (`frontend/`), cross-platform scripts (`npm run dev`, `npm test`, `npm run seed` calling `uv run python -m backend.seed --reset` directly), and root dev tooling (`concurrently`, `@playwright/test`).
@@ -211,5 +211,5 @@ Launched automatically by `npm test` against a dedicated temporary SQLite databa
 ### 4. Final Human-Eye Browser Walkthrough
 Per Success Criterion 8 of [intent.md](intent.md):
 - Start the real app via `npm run dev` and use every section (`Dashboard`, `Organizations`, `Contacts`, `Deals`, `Pipeline`, and all detail views) end-to-end in a real browser.
-- Inspect visual polish against [Brand Guidelines](../.agents/skills/brand/SKILL.md) and [mockup-4-editorial-funnel.png](mockups/mockup-4-editorial-funnel.png) (light mode surfaces, zero panel borders, typography, color contrast, money `$` formatting, plain tone).
+- Inspect visual polish against [Brand Guidelines](../../../.agents/skills/brand/SKILL.md) and [mockup-4-editorial-funnel.png](../../mockups/mockup-4-editorial-funnel.png) (light mode surfaces, zero panel borders, typography, color contrast, money `$` formatting, plain tone).
 - Restart the app to verify persistence across server restarts, test `npm run seed` to confirm clean reset to sample data, and confirm zero browser console errors.
