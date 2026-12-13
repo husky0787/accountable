@@ -1,0 +1,75 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { defineConfig } from '@playwright/test';
+
+const apiPort = process.env.ACCOUNTABLE_API_PORT || '8011';
+const webPort = process.env.ACCOUNTABLE_WEB_PORT || '5179';
+const testDbPath =
+  process.env.ACCOUNTABLE_DB_PATH ||
+  path.join(os.tmpdir(), `accountable-e2e-${process.pid}.db`);
+
+function detectBrowserChannel(): 'chrome' | 'msedge' | undefined {
+  if (process.env.PLAYWRIGHT_CHANNEL) {
+    return process.env.PLAYWRIGHT_CHANNEL as 'chrome' | 'msedge';
+  }
+  if (process.platform === 'win32') {
+    const chromeCandidates = [
+      'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+      'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+      path.join(process.env.LOCALAPPDATA || '', 'Google\\Chrome\\Application\\chrome.exe'),
+    ];
+    if (chromeCandidates.some((p) => p && fs.existsSync(p))) {
+      return 'chrome';
+    }
+    const edgeCandidates = [
+      'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+      'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    ];
+    if (edgeCandidates.some((p) => fs.existsSync(p))) {
+      return 'msedge';
+    }
+    return undefined;
+  }
+  return 'chrome';
+}
+
+const channel = detectBrowserChannel();
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  timeout: 45_000,
+  reporter: [['list']],
+  use: {
+    baseURL: `http://127.0.0.1:${webPort}`,
+    viewport: { width: 1440, height: 900 },
+    trace: 'retain-on-failure',
+    ...(channel ? { channel } : {}),
+  },
+  webServer: [
+    {
+      command: `uv run uvicorn backend.main:app --host 127.0.0.1 --port ${apiPort}`,
+      url: `http://127.0.0.1:${apiPort}/api/health`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      env: {
+        ...process.env,
+        ACCOUNTABLE_DB_PATH: testDbPath,
+      },
+    },
+    {
+      command: 'npm --workspace frontend run dev',
+      url: `http://127.0.0.1:${webPort}`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      env: {
+        ...process.env,
+        ACCOUNTABLE_API_PORT: apiPort,
+        ACCOUNTABLE_WEB_PORT: webPort,
+      },
+    },
+  ],
+});

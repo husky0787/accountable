@@ -1,4 +1,36 @@
-The project has not yet started code implementation.
+# Accountable — Project Status
 
-- [SPEC.md](SPEC.md) defines the MVP requirements, data model, API contract, and approved **Editorial Calm** UI direction (top floating navigation bar + tapered Sales Funnel diagram + 6-column Pipeline).
-- Visual mockups and Playwright screenshots are saved in `docs/mockups/`, with [mockup-4-editorial-funnel.html](mockups/mockup-4-editorial-funnel.html) as the approved reference design.
+The **Sales CRM MVP** is implemented and verified end-to-end across backend unit tests, frontend unit tests, Playwright E2E tests, and a real-browser walkthrough.
+
+## How to Run, Seed, and Test
+
+Run all commands from the repository root (works on Mac, Linux, and Windows):
+
+- **Start the app (backend + frontend together)**:
+  ```bash
+  npm run dev
+  ```
+  Opens the frontend at `http://127.0.0.1:5173` and the FastAPI backend at `http://127.0.0.1:8000`. When the local SQLite database (`backend/accountable.db`) is new or empty, sample data is seeded automatically on startup.
+
+- **Reset the database to sample data**:
+  ```bash
+  npm run seed
+  ```
+  Clears all tables and restores the initial sample dataset (6 organizations, 12 contacts, 18 deals across all 6 stages, and 22 activities with upcoming and overdue follow-ups).
+
+- **Run all tests (backend `pytest` + frontend `vitest` + Playwright E2E)**:
+  ```bash
+  npm test
+  ```
+  Uses isolated temporary SQLite databases so your live data in `backend/accountable.db` is never modified, and starts its own backend/frontend servers automatically.
+
+## Completed Work
+
+- **Specification & Design**: [SPEC.md](SPEC.md), [plan.md](plan.md), and approved **Editorial Calm** mockups in `docs/mockups/` ([mockup-4-editorial-funnel.html](mockups/mockup-4-editorial-funnel.html)).
+- **Backend (`backend/`)**: FastAPI + SQLAlchemy Core (zero raw SQL) with local SQLite (`backend/db.py`, `backend/seed.py`, `backend/main.py`) and domain modules under `backend/crm/` (`organizations`, `contacts`, `deals`, `activities`, `dashboard`).
+- **Frontend (`frontend/`)**: React + TypeScript + Vite with offline bundled fonts (`Instrument Sans`, `Instrument Serif`, `JetBrains Mono`), Editorial Calm light theme (`frontend/src/theme.css`), shared primitives (`Layout`, `DataTable`, `Modal`, `Badges`, `Timeline`), and feature modules (`dashboard` with tapered SVG Sales Funnel + Recharts line/bar charts, `organizations`, `contacts`, `deals`, and `@dnd-kit` 6-column `pipeline`).
+- **Verification**:
+  - `backend/tests/`: 6 `pytest` suites (11 tests passing).
+  - `frontend/src/`: 8 `vitest` test files (13 tests passing).
+  - `e2e/`: 6 Playwright E2E specs (6 tests passing, zero console/page errors).
+  - Real-browser walkthrough across all 5 sections and detail views verified against Brand Guidelines.

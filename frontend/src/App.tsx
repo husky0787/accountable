@@ -1,0 +1,71 @@
+import { useCallback, useEffect, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { api, type Contact, type DealPayload, type Organization } from './api';
+import { Layout } from './components/Layout';
+import { ContactDetailPage } from './features/contacts/ContactDetailPage';
+import { ContactsPage } from './features/contacts/ContactsPage';
+import { DashboardPage } from './features/dashboard/DashboardPage';
+import { DealDetailPage } from './features/deals/DealDetailPage';
+import { DealModal } from './features/deals/DealModal';
+import { DealsPage } from './features/deals/DealsPage';
+import { OrganizationDetailPage } from './features/organizations/OrganizationDetailPage';
+import { OrganizationsPage } from './features/organizations/OrganizationsPage';
+import { PipelinePage } from './features/pipeline/PipelinePage';
+
+export default function App() {
+  const [newDealOpen, setNewDealOpen] = useState(false);
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const loadModalRefs = useCallback(async () => {
+    try {
+      const [orgs, contactList] = await Promise.all([
+        api.organizations.list(),
+        api.contacts.list(),
+      ]);
+      setOrganizations(orgs);
+      setContacts(contactList);
+    } catch {
+      // ignore background reference load errors until modal opens
+    }
+  }, []);
+
+  useEffect(() => {
+    if (newDealOpen) {
+      void loadModalRefs();
+    }
+  }, [newDealOpen, loadModalRefs]);
+
+  async function handleCreateGlobalDeal(payload: DealPayload & { name: string }) {
+    await api.deals.create(payload);
+    setRefreshKey((k) => k + 1);
+  }
+
+  return (
+    <BrowserRouter>
+      <Layout onNewDeal={() => setNewDealOpen(true)}>
+        <Routes>
+          <Route path="/" element={<DashboardPage refreshKey={refreshKey} />} />
+          <Route path="/organizations" element={<OrganizationsPage />} />
+          <Route path="/organizations/:id" element={<OrganizationDetailPage />} />
+          <Route path="/contacts" element={<ContactsPage />} />
+          <Route path="/contacts/:id" element={<ContactDetailPage />} />
+          <Route path="/deals" element={<DealsPage refreshKey={refreshKey} />} />
+          <Route path="/deals/:id" element={<DealDetailPage />} />
+          <Route path="/pipeline" element={<PipelinePage refreshKey={refreshKey} />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Layout>
+
+      <DealModal
+        open={newDealOpen}
+        deal={null}
+        organizations={organizations}
+        contacts={contacts}
+        onClose={() => setNewDealOpen(false)}
+        onSubmit={handleCreateGlobalDeal}
+      />
+    </BrowserRouter>
+  );
+}

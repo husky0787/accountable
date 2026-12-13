@@ -1,0 +1,226 @@
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Request, status
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import Connection, delete, insert, select, update
+
+from backend.db import activities, contacts, deals, utcnow
+
+ACTIVITY_TYPES = ("note", "call", "email", "stage_change")
+MANUAL_ACTIVITY_TYPES = ("note", "call", "email")
+
+ActivityType = Literal["note", "call", "email", "stage_change"]
+
+router = APIRouter(prefix="/api/activities", tags=["activities"])
+
+
+class ActivityCreate(BaseModel):
+    type: ActivityType = "note"
+    description: str = Field(..., min_length=1)
+    occurred_at: datetime | None = None
+    contact_id: int | None = None
+    deal_id: int | None = None
+    follow_up_date: date | None = None
+    follow_up_done: bool = False
+
+    @field_validator("description")
+    @classmethod
+    def strip_description(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Description cannot be empty")
+        return cleaned
+
+
+class ActivityUpdate(BaseModel):
+    type: ActivityType | None = None
+    description: str | None = None
+    occurred_at: datetime | None = None
+    contact_id: int | None = None
+    deal_id: int | None = None
+    follow_up_date: date | None = None
+    follow_up_done: bool | None = None
+
+    @field_validator("description")
+    @classmethod
+    def strip_description(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Description cannot be empty")
+        return cleaned
+
+
+def serialize_activity(
+    row: dict,
+    *,
+    contact_name: str | None = None,
+    deal_name: str | None = None,
+) -> dict:
+    follow_up_date: date | None = row["follow_up_date"]
+    follow_up_done: bool = bool(row["follow_up_done"])
+    today = date.today()
+    is_overdue = bool(
+        follow_up_date is not None and not follow_up_done and follow_up_date < today
+    )
+    return {
+        "id": row["id"],
+        "type": row["type"],
+        "description": row["description"],
+        "occurred_at": row["occurred_at"].isoformat(),
+        "contact_id": row["contact_id"],
+        "contact_name": contact_name,
+        "deal_id": row["deal_id"],
+        "deal_name": deal_name,
+        "follow_up_date": follow_up_date.isoformat() if follow_up_date else None,
+        "follow_up_done": follow_up_done,
+        "is_overdue": is_overdue,
+        "created_at": row["created_at"].isoformat(),
+        "updated_at": row["updated_at"].isoformat(),
+    }
+
+
+def log_stage_change(
+    conn: Connection,
+    *,
+    deal_id: int,
+    contact_id: int | None,
+    old_stage: str,
+    new_stage: str,
+) -> dict:
+    """Insert an automatic stage_change activity inside an existing transaction."""
+    now = utcnow()
+    description = f"Moved from {old_stage} to {new_stage}"
+    res = conn.execute(
+        insert(activities).values(
+            type="stage_change",
+            description=description,
+            occurred_at=now,
+            contact_id=contact_id,
+            deal_id=deal_id,
+            follow_up_date=None,
+            follow_up_done=False,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+    new_id = int(res.inserted_primary_key[0])
+    row = conn.execute(select(activities).where(activities.c.id == new_id)).mappings().one()
+    return serialize_activity(dict(row))
+
+
+def _fetch_enriched_activity(conn: Connection, activity_id: int) -> dict | None:
+    stmt = (
+        select(
+            activities,
+            contacts.c.name.label("contact_name"),
+            deals.c.name.label("deal_name"),
+        )
+        .select_from(
+            activities.outerjoin(contacts, activities.c.contact_id == contacts.c.id).outerjoin(
+                deals, activities.c.deal_id == deals.c.id
+            )
+        )
+        .where(activities.c.id == activity_id)
+    )
+    row = conn.execute(stmt).mappings().first()
+    if row is None:
+        return None
+    return serialize_activity(
+        dict(row),
+        contact_name=row["contact_name"],
+        deal_name=row["deal_name"],
+    )
+
+
+def _validate_links(conn: Connection, contact_id: int | None, deal_id: int | None) -> None:
+    if contact_id is not None:
+        exists = conn.execute(select(contacts.c.id).where(contacts.c.id == contact_id)).first()
+        if exists is None:
+            raise HTTPException(status_code=404, detail="Contact not found")
+    if deal_id is not None:
+        exists = conn.execute(select(deals.c.id).where(deals.c.id == deal_id)).first()
+        if exists is None:
+            raise HTTPException(status_code=404, detail="Deal not found")
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+def create_activity(payload: ActivityCreate, request: Request) -> dict:
+    engine = request.app.state.engine
+    now = utcnow()
+    occurred_at = (
+        payload.occurred_at.replace(tzinfo=None)
+        if payload.occurred_at is not None
+        else now
+    )
+
+    with engine.begin() as conn:
+        _validate_links(conn, payload.contact_id, payload.deal_id)
+        res = conn.execute(
+            insert(activities).values(
+                type=payload.type,
+                description=payload.description,
+                occurred_at=occurred_at,
+                contact_id=payload.contact_id,
+                deal_id=payload.deal_id,
+                follow_up_date=payload.follow_up_date,
+                follow_up_done=payload.follow_up_done,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        activity_id = int(res.inserted_primary_key[0])
+        return _fetch_enriched_activity(conn, activity_id)
+
+
+@router.put("/{activity_id}")
+def update_activity(activity_id: int, payload: ActivityUpdate, request: Request) -> dict:
+    engine = request.app.state.engine
+    now = utcnow()
+
+    with engine.begin() as conn:
+        existing = (
+            conn.execute(select(activities).where(activities.c.id == activity_id))
+            .mappings()
+            .first()
+        )
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Activity not found")
+
+        fields = payload.model_fields_set
+        values: dict = {"updated_at": now}
+
+        if "type" in fields and payload.type is not None:
+            values["type"] = payload.type
+        if "description" in fields and payload.description is not None:
+            values["description"] = payload.description
+        if "occurred_at" in fields and payload.occurred_at is not None:
+            values["occurred_at"] = payload.occurred_at.replace(tzinfo=None)
+        if "contact_id" in fields:
+            _validate_links(conn, payload.contact_id, None)
+            values["contact_id"] = payload.contact_id
+        if "deal_id" in fields:
+            _validate_links(conn, None, payload.deal_id)
+            values["deal_id"] = payload.deal_id
+        if "follow_up_date" in fields:
+            values["follow_up_date"] = payload.follow_up_date
+        if "follow_up_done" in fields and payload.follow_up_done is not None:
+            values["follow_up_done"] = payload.follow_up_done
+
+        conn.execute(update(activities).where(activities.c.id == activity_id).values(**values))
+        return _fetch_enriched_activity(conn, activity_id)
+
+
+@router.delete("/{activity_id}")
+def delete_activity(activity_id: int, request: Request) -> dict:
+    engine = request.app.state.engine
+    with engine.begin() as conn:
+        existing = conn.execute(select(activities.c.id).where(activities.c.id == activity_id)).first()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Activity not found")
+        conn.execute(delete(activities).where(activities.c.id == activity_id))
+    return {"deleted": True, "id": activity_id}

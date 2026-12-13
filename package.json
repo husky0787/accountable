@@ -1,0 +1,22 @@
+{
+  "name": "accountable",
+  "private": true,
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently --kill-others --names \"api,web\" --prefix-colors \"cyan,green\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "uv run uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000",
+    "dev:frontend": "npm --workspace frontend run dev",
+    "seed": "uv run python -m backend.seed --reset",
+    "test": "node scripts/test.mjs",
+    "test:backend": "uv run pytest",
+    "test:frontend": "npm --workspace frontend run test",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^26.6.12",
+    "concurrently": "^9.1.2"
+  }
+}

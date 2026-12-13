@@ -1,0 +1,276 @@
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { Check, Pencil, Trash2 } from 'lucide-react';
+import type { Activity, ActivityPayload, ActivityType } from '../api';
+import { formatCalendarDate, formatTimestamp } from '../format';
+import { ActivityTypeBadge, OverdueBadge } from './Badges';
+import { ConfirmDeleteModal } from './Modal';
+
+interface TimelineProps {
+  activities: Activity[];
+  contactId?: number | null;
+  dealId?: number | null;
+  onCreate: (payload: ActivityPayload & { type: ActivityType; description: string }) => Promise<void>;
+  onUpdate: (id: number, payload: ActivityPayload) => Promise<void>;
+  onDelete: (id: number) => Promise<void>;
+}
+
+export function Timeline({
+  activities,
+  contactId = null,
+  dealId = null,
+  onCreate,
+  onUpdate,
+  onDelete,
+}: TimelineProps) {
+  const [type, setType] = useState<'note' | 'call' | 'email'>('note');
+  const [description, setDescription] = useState('');
+  const [followUpDate, setFollowUpDate] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editDesc, setEditDesc] = useState('');
+  const [editFollowUpDate, setEditFollowUpDate] = useState('');
+
+  const [deleteTarget, setDeleteTarget] = useState<Activity | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!description.trim()) {
+      setError('Enter a short summary of the activity.');
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await onCreate({
+        type,
+        description: description.trim(),
+        contact_id: contactId,
+        deal_id: dealId,
+        follow_up_date: followUpDate || null,
+      });
+      setDescription('');
+      setFollowUpDate('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to log activity.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function startEdit(item: Activity) {
+    setEditingId(item.id);
+    setEditDesc(item.description);
+    setEditFollowUpDate(item.follow_up_date ?? '');
+  }
+
+  async function saveEdit(item: Activity) {
+    if (!editDesc.trim()) return;
+    await onUpdate(item.id, {
+      description: editDesc.trim(),
+      follow_up_date: editFollowUpDate || null,
+    });
+    setEditingId(null);
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await onDelete(deleteTarget.id);
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div>
+      <form className="activity-form" onSubmit={handleSubmit}>
+        <div className="activity-form-row">
+          <div className="form-field" style={{ minWidth: 120 }}>
+            <label htmlFor="activity-type">Type</label>
+            <select
+              id="activity-type"
+              value={type}
+              onChange={(e) => setType(e.target.value as 'note' | 'call' | 'email')}
+            >
+              <option value="note">Note</option>
+              <option value="call">Call</option>
+              <option value="email">Email</option>
+            </select>
+          </div>
+          <div className="form-field" style={{ minWidth: 165 }}>
+            <label htmlFor="activity-followup">Follow-up date</label>
+            <input
+              id="activity-followup"
+              type="date"
+              value={followUpDate}
+              onChange={(e) => setFollowUpDate(e.target.value)}
+            />
+          </div>
+        </div>
+        <div className="form-field">
+          <label htmlFor="activity-description">Activity details</label>
+          <textarea
+            id="activity-description"
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Summarize the call, email, or note..."
+          />
+        </div>
+        {error && <div className="form-error">{error}</div>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={submitting}>
+            {submitting ? 'Logging...' : '+ Log activity'}
+          </button>
+        </div>
+      </form>
+
+      {activities.length === 0 ? (
+        <div className="empty-state">
+          <div className="empty-state-quote">No activity logged yet</div>
+          <p>Add a note, call, or email above to start the timeline.</p>
+        </div>
+      ) : (
+        <div className="timeline-list">
+          {activities.map((item) => {
+            const isEditing = editingId === item.id;
+            return (
+              <div
+                key={item.id}
+                className={`timeline-item${item.type === 'stage_change' ? ' stage-change' : ''}`}
+              >
+                <div className="timeline-top">
+                  <div className="timeline-meta">
+                    <ActivityTypeBadge type={item.type} />
+                    <span className="mono">{formatTimestamp(item.occurred_at)}</span>
+                    {item.deal_id && item.deal_name && dealId !== item.deal_id && (
+                      <Link to={`/deals/${item.deal_id}`} className="record-link">
+                        {item.deal_name}
+                      </Link>
+                    )}
+                    {item.contact_id && item.contact_name && contactId !== item.contact_id && (
+                      <Link to={`/contacts/${item.contact_id}`} className="record-link">
+                        {item.contact_name}
+                      </Link>
+                    )}
+                  </div>
+                  <div className="row-actions">
+                    {!isEditing && (
+                      <button
+                        type="button"
+                        className="btn-ghost btn-sm"
+                        onClick={() => startEdit(item)}
+                        aria-label="Edit activity"
+                      >
+                        <Pencil size={14} />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm"
+                      onClick={() => setDeleteTarget(item)}
+                      aria-label="Delete activity"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+
+                {isEditing ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <textarea
+                      rows={2}
+                      value={editDesc}
+                      onChange={(e) => setEditDesc(e.target.value)}
+                      aria-label="Edit activity description"
+                      style={{
+                        background: 'var(--surface)',
+                        border: 'none',
+                        borderRadius: 'var(--radius-sm)',
+                        padding: '8px 10px',
+                      }}
+                    />
+                    <div className="activity-form-row" style={{ justifyContent: 'space-between' }}>
+                      <input
+                        type="date"
+                        value={editFollowUpDate}
+                        onChange={(e) => setEditFollowUpDate(e.target.value)}
+                        aria-label="Edit follow-up date"
+                        style={{
+                          background: 'var(--surface)',
+                          border: 'none',
+                          borderRadius: 'var(--radius-sm)',
+                          padding: '6px 10px',
+                        }}
+                      />
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => setEditingId(null)}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => void saveEdit(item)}
+                        >
+                          <Check size={14} />
+                          Save
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="timeline-desc">{item.description}</p>
+                )}
+
+                {item.follow_up_date && (
+                  <div className="timeline-followup">
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        className="followup-checkbox"
+                        checked={item.follow_up_done}
+                        onChange={() =>
+                          void onUpdate(item.id, { follow_up_done: !item.follow_up_done })
+                        }
+                      />
+                      <span
+                        style={{
+                          textDecoration: item.follow_up_done ? 'line-through' : 'none',
+                          color: 'var(--ink-muted)',
+                        }}
+                      >
+                        Follow up {formatCalendarDate(item.follow_up_date)}
+                      </span>
+                    </label>
+                    {item.is_overdue && !item.follow_up_done && <OverdueBadge />}
+                    {item.follow_up_done && <span className="badge badge-sea-green">Done</span>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <ConfirmDeleteModal
+        open={deleteTarget !== null}
+        title="Delete activity"
+        description="This permanently removes the activity entry from the timeline."
+        confirmLabel="Delete activity"
+        busy={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => void confirmDelete()}
+      />
+    </div>
+  );
+}

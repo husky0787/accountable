@@ -1,0 +1,87 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it, vi } from 'vitest';
+import { api, type Deal } from '../../api';
+import { applyDealMove, PipelinePage } from './PipelinePage';
+
+const sampleDeals: Deal[] = [
+  {
+    id: 1,
+    name: 'New Deal A',
+    organization_id: 1,
+    organization_name: 'Northwind',
+    contact_id: null,
+    contact_name: null,
+    stage: 'New',
+    value: 10000,
+    probability: 10,
+    expected_revenue: 1000,
+    close_date: '2026-10-01',
+    is_overdue: false,
+    position: 0,
+  },
+  {
+    id: 2,
+    name: 'Late Proposal',
+    organization_id: 2,
+    organization_name: 'Helios',
+    contact_id: null,
+    contact_name: null,
+    stage: 'Proposal',
+    value: 40000,
+    probability: 50,
+    expected_revenue: 20000,
+    close_date: '2026-01-05',
+    is_overdue: true,
+    position: 0,
+  },
+  {
+    id: 3,
+    name: 'Closed Won Deal',
+    organization_id: 2,
+    organization_name: 'Helios',
+    contact_id: null,
+    contact_name: null,
+    stage: 'Won',
+    value: 50000,
+    probability: 100,
+    expected_revenue: 50000,
+    close_date: '2026-02-15',
+    is_overdue: false,
+    position: 0,
+  },
+];
+
+describe('PipelinePage', () => {
+  it('renders all 6 columns with accurate open totals, expected revenue, and overdue flags', async () => {
+    vi.spyOn(api.deals, 'list').mockResolvedValue(sampleDeals);
+    vi.spyOn(api.organizations, 'list').mockResolvedValue([]);
+    vi.spyOn(api.contacts, 'list').mockResolvedValue([]);
+
+    render(
+      <MemoryRouter>
+        <PipelinePage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByText('New Deal A')).toBeInTheDocument());
+
+    for (const stage of ['New', 'Qualified', 'Proposal', 'Negotiation', 'Won', 'Lost']) {
+      expect(screen.getByLabelText(`${stage} stage column`)).toBeInTheDocument();
+    }
+
+    // Open pipeline = 10,000 + 40,000 = $50,000; Expected = 1,000 + 20,000 = $21,000
+    expect(screen.getByTestId('pipeline-open-value')).toHaveTextContent('$50,000');
+    expect(screen.getByTestId('pipeline-expected-revenue')).toHaveTextContent('$21,000');
+    expect(screen.getByText('Overdue')).toBeInTheDocument();
+  });
+
+  it('recalculates stage probability and positions immediately on move', () => {
+    const moved = applyDealMove(sampleDeals, 1, 'Negotiation', 0);
+    const updated = moved.find((d) => d.id === 1)!;
+    expect(updated.stage).toBe('Negotiation');
+    expect(updated.probability).toBe(75);
+    expect(updated.expected_revenue).toBe(7500);
+    expect(updated.position).toBe(0);
+  });
+});
