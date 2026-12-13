@@ -2,7 +2,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -22,15 +21,22 @@ export function DashboardCharts({ monthlySeries }: DashboardChartsProps) {
     <div className="charts-grid">
       <section className="panel" aria-label="Monthly revenue trend">
         <div className="panel-header">
-          <div>
-            <h2 className="panel-title">Monthly revenue trend</h2>
-            <p className="panel-meta">Won revenue vs. expected revenue (last 6 months)</p>
+          <h2 className="panel-title">Revenue won by month</h2>
+          <div className="chart-legend">
+            <span className="chart-legend-item">
+              <span className="chart-legend-dot" style={{ background: 'var(--sea-green)' }} />
+              Won revenue ($)
+            </span>
+            <span className="chart-legend-item">
+              <span className="chart-legend-dot" style={{ background: 'var(--cerulean)' }} />
+              Expected ($)
+            </span>
           </div>
         </div>
-        <div style={{ width: '100%', height: 260 }}>
+        <div style={{ width: '100%', height: 220 }}>
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={monthlySeries} margin={{ top: 8, right: 16, left: 4, bottom: 4 }}>
-              <CartesianGrid stroke="#E6EEF0" strokeDasharray="3 3" vertical={false} />
+            <LineChart data={monthlySeries} margin={{ top: 10, right: 16, left: 4, bottom: 4 }}>
+              <CartesianGrid stroke="#EDF2F4" vertical={false} />
               <XAxis
                 dataKey="label"
                 tick={{ fill: '#6E8C96', fontSize: 12 }}
@@ -39,10 +45,10 @@ export function DashboardCharts({ monthlySeries }: DashboardChartsProps) {
               />
               <YAxis
                 tickFormatter={(value: number) => formatCompactCurrency(value)}
-                tick={{ fill: '#6E8C96', fontSize: 12, fontFamily: 'JetBrains Mono, monospace' }}
+                tick={{ fill: '#6E8C96', fontSize: 11.5, fontFamily: 'JetBrains Mono, monospace' }}
                 axisLine={false}
                 tickLine={false}
-                width={60}
+                width={56}
               />
               <Tooltip
                 formatter={(value: number, name: string) => [formatCurrency(value), name]}
@@ -54,25 +60,24 @@ export function DashboardCharts({ monthlySeries }: DashboardChartsProps) {
                   fontFamily: 'Instrument Sans, sans-serif',
                 }}
               />
-              <Legend wrapperStyle={{ fontSize: 12.5, paddingTop: 8 }} />
               <Line
                 type="monotone"
                 dataKey="won_revenue"
-                name="Won revenue"
+                name="Won revenue ($)"
                 stroke="#06D6A0"
                 strokeWidth={3}
-                dot={{ r: 4, fill: '#06D6A0', strokeWidth: 0 }}
-                activeDot={{ r: 6 }}
+                dot={{ r: 4.5, fill: '#FFFFFF', stroke: '#06D6A0', strokeWidth: 2.5 }}
+                activeDot={{ r: 6, fill: '#06D6A0', stroke: '#FFFFFF', strokeWidth: 2 }}
               />
               <Line
                 type="monotone"
                 dataKey="expected_revenue"
-                name="Expected revenue"
+                name="Expected ($)"
                 stroke="#118AB2"
-                strokeWidth={2.5}
-                strokeDasharray="6 4"
-                dot={{ r: 3.5, fill: '#118AB2', strokeWidth: 0 }}
-                activeDot={{ r: 5 }}
+                strokeWidth={2}
+                strokeDasharray="4 4"
+                dot={{ r: 3.5, fill: '#FFFFFF', stroke: '#118AB2', strokeWidth: 2 }}
+                activeDot={{ r: 5, fill: '#118AB2', stroke: '#FFFFFF', strokeWidth: 2 }}
               />
             </LineChart>
           </ResponsiveContainer>
@@ -81,15 +86,31 @@ export function DashboardCharts({ monthlySeries }: DashboardChartsProps) {
 
       <section className="panel" aria-label="Monthly deal count">
         <div className="panel-header">
-          <div>
-            <h2 className="panel-title">Monthly deal count</h2>
-            <p className="panel-meta">Won, open, and lost deals</p>
+          <h2 className="panel-title">Deals won by month</h2>
+          <div className="chart-legend">
+            <span className="chart-legend-item">
+              <span className="chart-legend-dot" style={{ background: 'var(--sea-green)' }} />
+              Won
+            </span>
+            <span className="chart-legend-item">
+              <span className="chart-legend-dot" style={{ background: 'var(--marigold)' }} />
+              Open
+            </span>
+            <span className="chart-legend-item">
+              <span className="chart-legend-dot" style={{ background: 'var(--coral)' }} />
+              Lost
+            </span>
           </div>
         </div>
-        <div style={{ width: '100%', height: 260 }}>
+        <div style={{ width: '100%', height: 220 }}>
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={monthlySeries} margin={{ top: 8, right: 10, left: -12, bottom: 4 }}>
-              <CartesianGrid stroke="#E6EEF0" strokeDasharray="3 3" vertical={false} />
+            <BarChart
+              data={monthlySeries}
+              margin={{ top: 10, right: 10, left: -14, bottom: 4 }}
+              barGap={3}
+              barCategoryGap="24%"
+            >
+              <CartesianGrid stroke="#EDF2F4" vertical={false} />
               <XAxis
                 dataKey="label"
                 tick={{ fill: '#6E8C96', fontSize: 12 }}
@@ -98,7 +119,7 @@ export function DashboardCharts({ monthlySeries }: DashboardChartsProps) {
               />
               <YAxis
                 allowDecimals={false}
-                tick={{ fill: '#6E8C96', fontSize: 12, fontFamily: 'JetBrains Mono, monospace' }}
+                tick={{ fill: '#6E8C96', fontSize: 11.5, fontFamily: 'JetBrains Mono, monospace' }}
                 axisLine={false}
                 tickLine={false}
               />
@@ -111,10 +132,9 @@ export function DashboardCharts({ monthlySeries }: DashboardChartsProps) {
                   fontFamily: 'Instrument Sans, sans-serif',
                 }}
               />
-              <Legend wrapperStyle={{ fontSize: 12.5, paddingTop: 8 }} />
-              <Bar dataKey="won_count" name="Won" fill="#06D6A0" radius={[6, 6, 0, 0]} />
-              <Bar dataKey="open_count" name="Open" fill="#FFC145" radius={[6, 6, 0, 0]} />
-              <Bar dataKey="lost_count" name="Lost" fill="#F78C6B" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="won_count" name="Won" fill="#06D6A0" barSize={11} radius={[4, 4, 0, 0]} />
+              <Bar dataKey="open_count" name="Open" fill="#FFC145" barSize={11} radius={[4, 4, 0, 0]} />
+              <Bar dataKey="lost_count" name="Lost" fill="#F78C6B" barSize={11} radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

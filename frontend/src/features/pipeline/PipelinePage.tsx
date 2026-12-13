@@ -32,7 +32,6 @@ import { OverdueBadge } from '../../components/Badges';
 import {
   DEAL_STAGES,
   OPEN_STAGES,
-  STAGE_COLORS,
   STAGE_DEFAULT_PROBABILITIES,
   formatCalendarDate,
   formatCurrency,
@@ -98,7 +97,35 @@ export function applyDealMove(
   return result;
 }
 
+const STAGE_PILL_STYLE: Record<DealStage, { background: string; color: string }> = {
+  New: { background: 'var(--sea-green)', color: 'var(--ink)' },
+  Qualified: { background: 'var(--marigold)', color: 'var(--ink)' },
+  Proposal: { background: 'var(--coral)', color: 'var(--ink)' },
+  Negotiation: { background: 'var(--cerulean)', color: '#FFFFFF' },
+  Won: { background: 'var(--ink)', color: '#FFFFFF' },
+  Lost: { background: 'var(--slate-tint)', color: 'var(--ink-muted)' },
+};
+
+function formatShortCardDate(isoDate: string | null | undefined): string {
+  if (!isoDate) return 'No close date';
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) return formatCalendarDate(isoDate);
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const d = new Date(year, month, day);
+  return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+}
+
 function DealCardContent({ deal, isOverlay = false }: { deal: Deal; isOverlay?: boolean }) {
+  const isClosed = deal.stage === 'Won' || deal.stage === 'Lost';
+  const shortDate = formatShortCardDate(deal.close_date);
+  const dateLabel = !deal.close_date
+    ? 'No close date'
+    : deal.is_overdue
+      ? shortDate
+      : `${isClosed ? 'Closed' : 'Close'} ${shortDate}`;
+
   return (
     <>
       <div className="deal-card-title">
@@ -112,15 +139,15 @@ function DealCardContent({ deal, isOverlay = false }: { deal: Deal; isOverlay?: 
       </div>
       <div className="deal-card-org">{deal.organization_name ?? 'No organization'}</div>
       <div className="deal-card-metrics">
-        <span className="mono" style={{ fontWeight: 600 }}>
-          {formatCurrency(deal.value)}
-        </span>
-        <span className="mono" style={{ color: 'var(--ink-muted)' }}>
-          {deal.probability}%
-        </span>
+        <span className="deal-card-value mono">{formatCurrency(deal.value)}</span>
+        {deal.stage === 'Won' ? (
+          <span className="deal-prob deal-prob-won mono">Won</span>
+        ) : (
+          <span className="deal-prob mono">{deal.probability}%</span>
+        )}
       </div>
       <div className="deal-card-footer">
-        <span className="mono">{formatCalendarDate(deal.close_date)}</span>
+        <span className="mono">{dateLabel}</span>
         {deal.is_overdue && <OverdueBadge />}
       </div>
     </>
@@ -179,41 +206,29 @@ function PipelineColumn({
     >
       <div className="pipeline-col-header">
         <div className="pipeline-col-title-row">
-          <div className="pipeline-col-title">
-            <span
-              className="kpi-swatch"
-              style={{ background: STAGE_COLORS[stage] }}
-              aria-hidden="true"
-            />
-            <span>{stage}</span>
-            <span className="mono" style={{ color: 'var(--ink-subtle)', fontWeight: 500 }}>
-              {deals.length}
-            </span>
-          </div>
+          <span className="stage-pill" style={STAGE_PILL_STYLE[stage]}>
+            {stage} · {deals.length}
+          </span>
           <button
             type="button"
-            className="btn-icon"
+            className="col-add"
             onClick={() => onAddDeal(stage)}
             aria-label={`Add deal to ${stage}`}
             title={`Add deal to ${stage}`}
           >
-            <Plus size={15} />
+            <Plus size={14} />
           </button>
         </div>
 
-        <div className="pipeline-col-stats">
-          <div>
-            <div>Total</div>
-            <strong className="mono" style={{ color: 'var(--ink)' }}>
-              {formatCurrency(totalValue)}
-            </strong>
-          </div>
-          <div style={{ textAlign: 'right' }}>
-            <div>Expected</div>
-            <strong className="mono" style={{ color: 'var(--ink)' }}>
-              {formatCurrency(expectedRevenue)}
-            </strong>
-          </div>
+        <div className="pipeline-col-stats mono">
+          <strong>{formatCurrency(totalValue)}</strong>
+          <span>
+            {stage === 'Won'
+              ? '100%'
+              : stage === 'Lost'
+                ? '0%'
+                : `Exp ${formatCurrency(expectedRevenue)}`}
+          </span>
         </div>
       </div>
 

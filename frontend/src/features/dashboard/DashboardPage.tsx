@@ -45,7 +45,6 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
   }
 
   const todayLabel = new Date().toLocaleDateString('en-US', {
-    weekday: 'short',
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -60,6 +59,11 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
   }
 
   const { kpis } = data;
+  const overdueFollowUps = data.follow_ups.filter(
+    (item) => (item.due_status ?? (item.is_overdue ? 'overdue' : 'upcoming')) === 'overdue',
+  ).length;
+  const upcomingFollowUps = data.follow_ups.length - overdueFollowUps;
+  const recentItems = data.recent_activities.slice(0, 7);
 
   return (
     <div>
@@ -67,7 +71,7 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
         <div>
           <h1 className="section-title">Dashboard</h1>
           <p className="section-subtitle">
-            Pipeline totals, expected revenue, and today&apos;s follow-ups.
+            Sales performance, tapered sales funnel, and today&apos;s follow-ups
           </p>
         </div>
         <div className="date-chip mono">{todayLabel}</div>
@@ -90,21 +94,21 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
 
           <article className="kpi-card" data-testid="kpi-expected-revenue">
             <div className="kpi-label">
-              <span className="kpi-swatch" style={{ background: 'var(--cerulean)' }} />
+              <span className="kpi-swatch" style={{ background: 'var(--marigold)' }} />
               Expected revenue
             </div>
             <div className="kpi-value mono">{formatCurrency(kpis.open_expected_revenue)}</div>
-            <div className="kpi-note">Weighted by stage probability</div>
+            <div className="kpi-note">Weighted by close probability</div>
           </article>
 
           <article className="kpi-card" data-testid="kpi-won-revenue">
             <div className="kpi-label">
-              <span className="kpi-swatch" style={{ background: 'var(--marigold)' }} />
+              <span className="kpi-swatch" style={{ background: 'var(--cerulean)' }} />
               Won revenue
             </div>
             <div className="kpi-value mono">{formatCurrency(kpis.won_revenue_total)}</div>
             <div className="kpi-note">
-              <strong>{formatCurrency(kpis.won_this_month_revenue)}</strong> closed this month
+              <strong>+{formatCurrency(kpis.won_this_month_revenue)}</strong> closed this month
             </div>
           </article>
 
@@ -115,7 +119,7 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
             </div>
             <div className="kpi-value mono">{kpis.won_deals_count}</div>
             <div className="kpi-note">
-              Avg deal <span className="mono">{formatCurrency(kpis.average_won_value)}</span>
+              Last 6 months · <span className="mono">{formatCurrency(kpis.average_won_value)}</span> avg
             </div>
           </article>
         </div>
@@ -134,11 +138,10 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
       <div className="bottom-grid">
         <section className="panel" aria-label="Follow-ups">
           <div className="panel-header">
-            <div>
-              <h2 className="panel-title">Follow-ups</h2>
-              <p className="panel-meta">Upcoming and overdue tasks</p>
-            </div>
-            <span className="panel-meta mono">{data.follow_ups.length} open</span>
+            <h2 className="panel-title">Follow-ups</h2>
+            <span className="panel-meta">
+              {overdueFollowUps} overdue · {upcomingFollowUps} upcoming
+            </span>
           </div>
 
           {data.follow_ups.length === 0 ? (
@@ -197,42 +200,38 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
 
         <section className="panel" aria-label="Recent activity">
           <div className="panel-header">
-            <div>
-              <h2 className="panel-title">Recent activity</h2>
-              <p className="panel-meta">Latest notes, calls, emails, and stage moves</p>
-            </div>
+            <h2 className="panel-title">Recent activity</h2>
+            <span className="panel-meta">Latest notes, calls, and stage changes</span>
           </div>
 
-          {data.recent_activities.length === 0 ? (
+          {recentItems.length === 0 ? (
             <div className="empty-state">
               <p>No activity recorded yet.</p>
             </div>
           ) : (
             <div className="recent-list">
-              {data.recent_activities.map((item) => (
+              {recentItems.map((item) => (
                 <div key={item.id} className="recent-item">
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <ActivityTypeBadge type={item.type} />
+                  <ActivityTypeBadge type={item.type} />
+                  <div className="recent-body">
+                    <div className="recent-text">{item.description}</div>
+                    <div className="recent-context">
                       {item.deal_id && item.deal_name && (
-                        <Link to={`/deals/${item.deal_id}`} className="record-link">
+                        <Link to={`/deals/${item.deal_id}`} className="record-link-muted">
                           {item.deal_name}
                         </Link>
                       )}
+                      {item.deal_id && item.deal_name && item.contact_id && item.contact_name && (
+                        <span> · </span>
+                      )}
                       {item.contact_id && item.contact_name && (
-                        <Link
-                          to={`/contacts/${item.contact_id}`}
-                          style={{ color: 'var(--ink-muted)', fontSize: 13 }}
-                        >
+                        <Link to={`/contacts/${item.contact_id}`} className="record-link-muted">
                           {item.contact_name}
                         </Link>
                       )}
                     </div>
-                    <div style={{ fontSize: 13.5 }}>{item.description}</div>
                   </div>
-                  <span className="mono" style={{ fontSize: 12, color: 'var(--ink-subtle)', whiteSpace: 'nowrap' }}>
-                    {formatTimestamp(item.occurred_at)}
-                  </span>
+                  <span className="recent-time mono">{formatTimestamp(item.occurred_at)}</span>
                 </div>
               ))}
             </div>

@@ -33,4 +33,4 @@ Run all commands from the repository root (works on Mac, Linux, and Windows):
   - `backend/tests/`: 6 `pytest` suites (11 tests passing).
   - `frontend/src/`: 8 `vitest` test files (13 tests passing).
   - `e2e/`: 6 Playwright E2E specs (6 tests passing, zero console/page errors).
-  - Real-browser walkthrough across all 5 sections and detail views verified against Brand Guidelines.
+  - Real-browser walkthrough and Playwright visual comparison against [mockup-4-editorial-funnel.html](mockups/mockup-4-editorial-funnel.html) completed; Dashboard (KPI swatches, tapered funnel guide lines, top-right chart legends, compact horizontal Recent Activity) and Pipeline (`#E7EEF0` columns, solid colored stage pills, white cards, inline summary chips, concise overdue card dates) aligned to match the chosen mockup.
