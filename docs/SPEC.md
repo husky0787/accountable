@@ -211,22 +211,23 @@ Strictly follows [Brand Guidelines](file:///d:/learn/projects/accountable/accoun
   - Avoid gradient fills.
   - Plain business English: short labels, no jargon, no exclamation marks, all monetary amounts prefixed with `$` (e.g., `$24,500`).
 
-### 6.3 Layout & Five Sections
-- **App Shell**: Clean left sidebar (or compact top navigation bar) on `#F0F4F5` with white active pill/surface, showing the **Accountable** wordmark (`Instrument Sans` + subtle `Instrument Serif` tagline) and 5 navigation items:
-  1. `Dashboard`
-  2. `Organizations`
-  3. `Contacts`
-  4. `Deals`
-  5. `Pipeline`
+### 6.3 Approved Visual Direction & Five Sections
+**Approved Mockup**: **Editorial Calm with Tapered Funnel Diagram** — see [mockup-4-editorial-funnel.html](mockups/mockup-4-editorial-funnel.html) and [mockup-4-editorial-funnel.png](mockups/mockup-4-editorial-funnel.png) (refined from [mockup-1-editorial.html](mockups/mockup-1-editorial.html)).
+
+- **App Shell (Top Floating Navigation Bar)**: Rounded white top bar (`#FFFFFF`, `20px` radius, no outline or top border) floating on `#F0F4F5` with:
+  - Left: **Accountable** wordmark (`Instrument Sans` bold + Sea Green mark) paired with an `Instrument Serif` italic tagline (`Calm daily sales ledger`).
+  - Center: Pill-segmented navigation container on `#F0F4F5` with white active pill for the 5 sections: `Dashboard`, `Organizations`, `Contacts`, `Deals`, `Pipeline`.
+  - Right: Primary Sea Green `+ New deal` pill button (Midnight `#073B4C` text).
 - **1. Dashboard**:
-  - Top row: 4 KPI cards (`Open Pipeline`, `Expected Revenue`, `Deals Won`, `Won Revenue`) using `JetBrains Mono` for figures.
-  - Charts row:
-    - **Line Chart**: Monthly Revenue Won & Deals Won over time (Sea Green & Cerulean).
-    - **Bar Chart**: Deals/Revenue by Month or Stage comparison (Sea Green, Marigold, Coral).
-    - **Sales Funnel Visual**: Horizontal/stepped funnel showing total deal value reaching each open stage (`New` -> `Qualified` -> `Proposal` -> `Negotiation` -> `Won`).
-  - Bottom row (2 columns):
-    - **Follow-Ups**: Interactive checklist of upcoming and overdue follow-ups (overdue tagged in Raspberry `#EF476F`) with one-click checkbox to mark done and links to the contact/deal.
-    - **Recent Activity**: Chronological feed of notes, calls, emails, and automatic stage transitions.
+  - **Hero Band** (asymmetric 2-column grid):
+    - Left: 2×2 KPI Ledger (`Open pipeline`, `Expected revenue`, `Won revenue`, `Deals won`) in rounded white cards with `JetBrains Mono` figures and brand color swatches.
+    - Right: **Tapered Trapezoid Sales Funnel Diagram** showing the 5 progression stages (`New` -> `Qualified` -> `Proposal` -> `Negotiation` -> `Won`) as narrowing flat-colored trapezoids (Sea Green, Marigold, Coral, Cerulean, Midnight), with cumulative value & percentage inside each band, stage count & probability on the left, current-in-stage USD value on the right, and a compact open/won footer summary.
+  - **Charts Row** (7:5 asymmetric split):
+    - **Line Chart**: Monthly Won Revenue (`#06D6A0` solid) vs. Expected Revenue (`#118AB2` dashed) across the past 6 months.
+    - **Grouped Bar Chart**: Monthly Deal Count (`Won` Sea Green, `Open` Marigold, `Lost` Coral).
+  - **Bottom Row** (2-column split):
+    - **Follow-Ups**: Interactive checklist of upcoming and overdue follow-ups (overdue tagged in Raspberry `#EF476F`, due soon in Marigold tint, upcoming in Cerulean tint) with one-click checkbox to mark done and links to the contact/deal.
+    - **Recent Activity**: Chronological feed of notes, calls, emails, and automatic stage transitions (`Moved from X to Y`).
 - **2. Organizations**:
   - Header with title, search input, and `+ New Organization` button (Primary Sea Green `#06D6A0` with Midnight `#073B4C` text).
   - Sortable data table: Name (links to detail page), Industry, Website, Contacts count, Deals count, Row actions (Edit, Delete).

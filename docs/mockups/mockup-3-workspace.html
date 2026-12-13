@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Accountable — Mockup 3: Action-First Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F0F4F5;
+      --surface: #FFFFFF;
+      --surface-soft: #F6F9FA;
+      --ink: #073B4C;
+      --ink-muted: #4A6C77;
+      --ink-subtle: #6F8E98;
+
+      --sea-green: #06D6A0;
+      --sea-green-text: #047A5B;
+      --sea-green-tint: #E5FAF4;
+
+      --marigold: #FFC145;
+      --marigold-text: #8F6000;
+      --marigold-tint: #FFF5DF;
+
+      --coral: #F78C6B;
+      --coral-text: #A84426;
+      --coral-tint: #FEEFE9;
+
+      --cerulean: #118AB2;
+      --cerulean-tint: #E5F4F8;
+
+      --raspberry: #EF476F;
+      --raspberry-tint: #FDECEF;
+
+      --radius-xl: 22px;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Instrument Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      padding: 20px 24px 44px;
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .frame {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 204px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* Floating White Sidebar Card */
+    .float-rail {
+      background: var(--surface);
+      border-radius: var(--radius-xl);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .rail-brand {
+      padding: 4px 10px;
+    }
+
+    .rail-logo {
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .logo-pill {
+      width: 14px;
+      height: 14px;
+      border-radius: 5px;
+      background: var(--sea-green);
+      display: inline-block;
+    }
+
+    .rail-quote {
+      font-family: "Instrument Serif", Georgia, serif;
+      font-style: italic;
+      font-size: 15px;
+      color: var(--ink-muted);
+      margin-top: 6px;
+      line-height: 1.3;
+    }
+
+    .rail-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .rail-nav a {
+      text-decoration: none;
+      color: var(--ink-muted);
+      font-weight: 500;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .rail-nav a.active {
+      background: var(--bg);
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .rail-cta {
+      background: var(--sea-green);
+      color: var(--ink);
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 11px 14px;
+      font-family: "Instrument Sans", sans-serif;
+      font-weight: 600;
+      font-size: 13.5px;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .top-strip {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+    }
+
+    .h1 {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    .sub {
+      color: var(--ink-muted);
+      font-size: 13.5px;
+      margin-top: 3px;
+    }
+
+    /* Action-First Top Grid: Left = Pipeline Summary & Funnel, Right = Today's Follow-ups */
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border-radius: var(--radius-xl);
+      padding: 22px 24px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .panel-title {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .panel-note {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    /* Compact 4-metric banner inside the main summary card */
+    .metric-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .metric-box {
+      background: var(--surface-soft);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+
+    .metric-label {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .metric-val {
+      font-size: 21px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+    }
+
+    /* Segmented Funnel Visual */
+    .funnel-visual {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      align-items: end;
+      height: 150px;
+      padding-top: 12px;
+    }
+
+    .funnel-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      height: 100%;
+      gap: 8px;
+    }
+
+    .funnel-val-top {
+      font-size: 12.5px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .funnel-block {
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .funnel-caption {
+      text-align: center;
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    /* Priority Follow-ups List */
+    .todo-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .todo-card {
+      background: var(--surface-soft);
+      border-radius: var(--radius-md);
+      padding: 13px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .todo-card-urgent {
+      background: var(--raspberry-tint);
+    }
+
+    .todo-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .check {
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      background: var(--surface);
+      box-shadow: inset 0 0 0 2px #B2C7CE;
+      flex-shrink: 0;
+    }
+
+    .todo-title { font-weight: 600; font-size: 13.5px; }
+    .todo-sub { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* Charts Row */
+    .charts-row {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 18px;
+    }
+
+    /* Recent Activity Horizontal Strip */
+    .activity-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .act-card {
+      background: var(--surface-soft);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .act-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+    }
+
+    .act-pill {
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+
+    .act-msg { font-size: 13px; font-weight: 600; line-height: 1.35; }
+    .act-deal { font-size: 12px; color: var(--ink-muted); }
+
+    /* Pipeline Section with Open vs Closed Grouping */
+    .pipeline-wrap {
+      margin-top: 14px;
+    }
+
+    .pipeline-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .pipeline-kpis {
+      display: flex;
+      gap: 12px;
+    }
+
+    .pkpi {
+      background: var(--surface);
+      border-radius: var(--radius-pill);
+      padding: 8px 16px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .pkpi strong {
+      color: var(--ink);
+      margin-left: 8px;
+      font-size: 14.5px;
+    }
+
+    .board-split {
+      display: grid;
+      grid-template-columns: 4fr 2fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .board-group {
+      background: #E5EDF0;
+      border-radius: var(--radius-xl);
+      padding: 14px;
+    }
+
+    .board-group-closed {
+      background: #E9EFF1;
+    }
+
+    .group-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 10px;
+      padding: 0 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .cols-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .cols-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .stage-head {
+      background: var(--surface);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .stage-head-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .stage-title {
+      font-weight: 700;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .stage-chip {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .add-mini {
+      border: none;
+      background: var(--bg);
+      color: var(--ink);
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .stage-sums {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .stage-sums strong { color: var(--ink); }
+
+    .d-card {
+      background: var(--surface);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .d-card-overdue {
+      background: #FFF7F9;
+    }
+
+    .d-name { font-size: 13px; font-weight: 600; line-height: 1.3; }
+    .d-org { font-size: 12px; color: var(--ink-muted); }
+
+    .d-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 3px;
+    }
+
+    .d-val { font-size: 13.5px; font-weight: 600; }
+    .d-prob { font-size: 11.5px; color: var(--ink-subtle); }
+
+    .d-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--ink-subtle);
+      margin-top: 2px;
+    }
+
+    .overdue-pill {
+      background: var(--raspberry);
+      color: #FFFFFF;
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      font-weight: 600;
+      font-size: 10.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <!-- Floating White Left Rail -->
+    <aside class="float-rail">
+      <div class="rail-brand">
+        <div class="rail-logo"><span class="logo-pill"></span>Accountable</div>
+        <div class="rail-quote">Know every deal, miss no follow-up.</div>
+      </div>
+
+      <nav class="rail-nav" aria-label="Primary">
+        <a href="#dashboard" class="active"><span>Dashboard</span></a>
+        <a href="#organizations"><span>Organizations</span></a>
+        <a href="#contacts"><span>Contacts</span></a>
+        <a href="#deals"><span>Deals</span></a>
+        <a href="#pipeline"><span>Pipeline</span></a>
+      </nav>
+
+      <button class="rail-cta">+ New deal</button>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <div class="top-strip" id="dashboard">
+        <div>
+          <h1 class="h1">Dashboard</h1>
+          <p class="sub">Friday, December 13 · 2 overdue follow-ups need attention</p>
+        </div>
+      </div>
+
+      <!-- Action-First Top Grid -->
+      <div class="action-grid">
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Pipeline snapshot and funnel</h2>
+            <span class="panel-note">Open value by stage</span>
+          </div>
+
+          <div class="metric-row">
+            <div class="metric-box">
+              <div class="metric-label">Open pipeline</div>
+              <div class="metric-val mono">$412,500</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Expected</div>
+              <div class="metric-val mono">$164,925</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Won revenue</div>
+              <div class="metric-val mono">$284,000</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Deals won</div>
+              <div class="metric-val mono">14</div>
+            </div>
+          </div>
+
+          <!-- Stepped Vertical Funnel Visual -->
+          <div class="funnel-visual">
+            <div class="funnel-col">
+              <div class="funnel-val-top mono">$94k</div>
+              <div class="funnel-block" style="height: 82px; background: var(--sea-green); color: var(--ink);">3</div>
+              <div class="funnel-caption">New</div>
+            </div>
+            <div class="funnel-col">
+              <div class="funnel-val-top mono">$112.5k</div>
+              <div class="funnel-block" style="height: 98px; background: var(--marigold); color: var(--ink);">3</div>
+              <div class="funnel-caption">Qualified</div>
+            </div>
+            <div class="funnel-col">
+              <div class="funnel-val-top mono">$118k</div>
+              <div class="funnel-block" style="height: 104px; background: var(--coral); color: var(--ink);">3</div>
+              <div class="funnel-caption">Proposal</div>
+            </div>
+            <div class="funnel-col">
+              <div class="funnel-val-top mono">$88k</div>
+              <div class="funnel-block" style="height: 76px; background: var(--cerulean); color: #FFFFFF;">2</div>
+              <div class="funnel-caption">Negotiation</div>
+            </div>
+            <div class="funnel-col">
+              <div class="funnel-val-top mono">$74.5k</div>
+              <div class="funnel-block" style="height: 64px; background: var(--ink); color: #FFFFFF;">2</div>
+              <div class="funnel-caption">Won</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Today's Follow-Ups Priority Panel -->
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Follow-ups to do</h2>
+            <span class="panel-note">2 overdue · 2 upcoming</span>
+          </div>
+          <div class="todo-stack">
+            <div class="todo-card todo-card-urgent">
+              <div class="todo-left">
+                <div class="check"></div>
+                <div>
+                  <div class="todo-title">Send revised pricing sheet to Elena Vance</div>
+                  <div class="todo-sub">Harbor Logistics Fleet Renewal</div>
+                </div>
+              </div>
+              <span class="badge mono" style="background: var(--raspberry); color: #FFFFFF;">Dec 10</span>
+            </div>
+
+            <div class="todo-card todo-card-urgent">
+              <div class="todo-left">
+                <div class="check"></div>
+                <div>
+                  <div class="todo-title">Confirm security questionnaire sign-off</div>
+                  <div class="todo-sub">Northstar Health Analytics</div>
+                </div>
+              </div>
+              <span class="badge mono" style="background: var(--raspberry); color: #FFFFFF;">Dec 12</span>
+            </div>
+
+            <div class="todo-card">
+              <div class="todo-left">
+                <div class="check"></div>
+                <div>
+                  <div class="todo-title">Walk through implementation timeline</div>
+                  <div class="todo-sub">Cedar Mill ERP Add-on</div>
+                </div>
+              </div>
+              <span class="badge mono" style="background: var(--marigold-tint); color: var(--marigold-text);">Dec 14</span>
+            </div>
+
+            <div class="todo-card">
+              <div class="todo-left">
+                <div class="check"></div>
+                <div>
+                  <div class="todo-title">Check budget approval with finance team</div>
+                  <div class="todo-sub">Summit Freight Portal</div>
+                </div>
+              </div>
+              <span class="badge mono" style="background: var(--cerulean-tint); color: var(--cerulean);">Dec 18</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="charts-row">
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Revenue won over time</h2>
+            <span class="panel-note">Solid: Won ($) · Dashed: Expected ($)</span>
+          </div>
+          <svg viewBox="0 0 580 195" width="100%" height="195" role="img" aria-label="Revenue won line chart">
+            <line x1="46" y1="22" x2="560" y2="22" stroke="#E6EEF0" />
+            <line x1="46" y1="64" x2="560" y2="64" stroke="#E6EEF0" />
+            <line x1="46" y1="106" x2="560" y2="106" stroke="#E6EEF0" />
+            <line x1="46" y1="148" x2="560" y2="148" stroke="#E6EEF0" />
+            <text x="38" y="26" text-anchor="end" fill="#6F8E98" font-family="JetBrains Mono" font-size="11">$80k</text>
+            <text x="38" y="68" text-anchor="end" fill="#6F8E98" font-family="JetBrains Mono" font-size="11">$60k</text>
+            <text x="38" y="110" text-anchor="end" fill="#6F8E98" font-family="JetBrains Mono" font-size="11">$40k</text>
+            <text x="38" y="152" text-anchor="end" fill="#6F8E98" font-family="JetBrains Mono" font-size="11">$20k</text>
+
+            <polyline fill="none" stroke="#118AB2" stroke-width="2.5" stroke-dasharray="5 5"
+              points="78,124 168,104 258,112 348,86 438,78 528,62" />
+            <polyline fill="none" stroke="#06D6A0" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"
+              points="78,132 168,98 258,114 348,74 438,88 528,40" />
+
+            <circle cx="78" cy="132" r="4.5" fill="#FFFFFF" stroke="#06D6A0" stroke-width="3" />
+            <circle cx="168" cy="98" r="4.5" fill="#FFFFFF" stroke="#06D6A0" stroke-width="3" />
+            <circle cx="258" cy="114" r="4.5" fill="#FFFFFF" stroke="#06D6A0" stroke-width="3" />
+            <circle cx="348" cy="74" r="4.5" fill="#FFFFFF" stroke="#06D6A0" stroke-width="3" />
+            <circle cx="438" cy="88" r="4.5" fill="#FFFFFF" stroke="#06D6A0" stroke-width="3" />
+            <circle cx="528" cy="40" r="5.5" fill="#06D6A0" stroke="#073B4C" stroke-width="2" />
+            <text x="528" y="28" text-anchor="middle" fill="#073B4C" font-family="JetBrains Mono" font-size="11" font-weight="600">$68k</text>
+
+            <text x="78" y="176" text-anchor="middle" fill="#4A6C77" font-family="Instrument Sans" font-size="12">Jul</text>
+            <text x="168" y="176" text-anchor="middle" fill="#4A6C77" font-family="Instrument Sans" font-size="12">Aug</text>
+            <text x="258" y="176" text-anchor="middle" fill="#4A6C77" font-family="Instrument Sans" font-size="12">Sep</text>
+            <text x="348" y="176" text-anchor="middle" fill="#4A6C77" font-family="Instrument Sans" font-size="12">Oct</text>
+            <text x="438" y="176" text-anchor="middle" fill="#4A6C77" font-family="Instrument Sans" font-size="12">Nov</text>
+            <text x="528" y="176" text-anchor="middle" fill="#073B4C" font-family="Instrument Sans" font-size="12" font-weight="600">Dec</text>
+          </svg>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Monthly deal count</h2>
+            <span class="panel-note">Won · Open · Lost</span>
+          </div>
+          <svg viewBox="0 0 420 195" width="100%" height="195" role="img" aria-label="Monthly deals bar chart">
+            <line x1="30" y1="22" x2="404" y2="22" stroke="#E6EEF0" />
+            <line x1="30" y1="64" x2="404" y2="64" stroke="#E6EEF0" />
+            <line x1="30" y1="106" x2="404" y2="106" stroke="#E6EEF0" />
+            <line x1="30" y1="148" x2="404" y2="148" stroke="#E6EEF0" />
+            <text x="22" y="26" text-anchor="end" fill="#6F8E98" font-family="JetBrains Mono" font-size="11">6</text>
+            <text x="22" y="68" text-anchor="end" fill="#6F8E98" font-family="JetBrains Mono" font-size="11">4</text>
+            <text x="22" y="110" text-anchor="end" fill="#6F8E98" font-family="JetBrains Mono" font-size="11">2</text>
+            <text x="22" y="152" text-anchor="end" fill="#6F8E98" font-family="JetBrains Mono" font-size="11">0</text>
+
+            <rect x="44" y="106" width="13" height="42" rx="4" fill="#06D6A0" />
+            <rect x="59" y="85" width="13" height="63" rx="4" fill="#FFC145" />
+            <rect x="74" y="127" width="13" height="21" rx="4" fill="#F78C6B" />
+            <text x="65" y="176" text-anchor="middle" fill="#4A6C77" font-family="Instrument Sans" font-size="12">Jul</text>
+
+            <rect x="104" y="85" width="13" height="63" rx="4" fill="#06D6A0" />
+            <rect x="119" y="64" width="13" height="84" rx="4" fill="#FFC145" />
+            <rect x="134" y="127" width="13" height="21" rx="4" fill="#F78C6B" />
+            <text x="125" y="176" text-anchor="middle" fill="#4A6C77" font-family="Instrument Sans" font-size="12">Aug</text>
+
+            <rect x="164" y="106" width="13" height="42" rx="4" fill="#06D6A0" />
+            <rect x="179" y="85" width="13" height="63" rx="4" fill="#FFC145" />
+            <rect x="194" y="106" width="13" height="42" rx="4" fill="#F78C6B" />
+            <text x="185" y="176" text-anchor="middle" fill="#4A6C77" font-family="Instrument Sans" font-size="12">Sep</text>
+
+            <rect x="224" y="64" width="13" height="84" rx="4" fill="#06D6A0" />
+            <rect x="239" y="85" width="13" height="63" rx="4" fill="#FFC145" />
+            <rect x="254" y="127" width="13" height="21" rx="4" fill="#F78C6B" />
+            <text x="245" y="176" text-anchor="middle" fill="#4A6C77" font-family="Instrument Sans" font-size="12">Oct</text>
+
+            <rect x="284" y="85" width="13" height="63" rx="4" fill="#06D6A0" />
+            <rect x="299" y="64" width="13" height="84" rx="4" fill="#FFC145" />
+            <rect x="314" y="127" width="13" height="21" rx="4" fill="#F78C6B" />
+            <text x="305" y="176" text-anchor="middle" fill="#4A6C77" font-family="Instrument Sans" font-size="12">Nov</text>
+
+            <rect x="344" y="43" width="13" height="105" rx="4" fill="#06D6A0" />
+            <rect x="359" y="64" width="13" height="84" rx="4" fill="#FFC145" />
+            <rect x="374" y="127" width="13" height="21" rx="4" fill="#F78C6B" />
+            <text x="365" y="176" text-anchor="middle" fill="#073B4C" font-family="Instrument Sans" font-size="12" font-weight="600">Dec</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Recent Activity Horizontal Strip -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Recent activity</h2>
+          <span class="panel-note">Automatic stage changes and logged outreach</span>
+        </div>
+        <div class="activity-strip">
+          <div class="act-card">
+            <div class="act-top">
+              <span class="act-pill" style="background: var(--sea-green-tint); color: var(--sea-green-text);">Stage</span>
+              <span class="mono" style="color: var(--ink-subtle);">2h ago</span>
+            </div>
+            <div class="act-msg">Moved from Proposal to Negotiation</div>
+            <div class="act-deal">Northstar Health Analytics</div>
+          </div>
+          <div class="act-card">
+            <div class="act-top">
+              <span class="act-pill" style="background: var(--cerulean-tint); color: var(--cerulean);">Call</span>
+              <span class="mono" style="color: var(--ink-subtle);">5h ago</span>
+            </div>
+            <div class="act-msg">Reviewed annual seat count and onboarding</div>
+            <div class="act-deal">Harbor Logistics Fleet Renewal</div>
+          </div>
+          <div class="act-card">
+            <div class="act-top">
+              <span class="act-pill" style="background: var(--sea-green-tint); color: var(--sea-green-text);">Stage</span>
+              <span class="mono" style="color: var(--ink-subtle);">Yesterday</span>
+            </div>
+            <div class="act-msg">Moved from Negotiation to Won</div>
+            <div class="act-deal">Brightleaf Retail POS Rollout</div>
+          </div>
+          <div class="act-card">
+            <div class="act-top">
+              <span class="act-pill" style="background: var(--marigold-tint); color: var(--marigold-text);">Email</span>
+              <span class="mono" style="color: var(--ink-subtle);">Dec 11</span>
+            </div>
+            <div class="act-msg">Sent SOW draft and reference contacts</div>
+            <div class="act-deal">Cedar Mill ERP Add-on</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PIPELINE SECTION -->
+      <section class="pipeline-wrap" id="pipeline">
+        <div class="pipeline-bar">
+          <div>
+            <h2 class="h1">Pipeline</h2>
+            <p class="sub">Active stages separated from closed outcomes for quick scanning</p>
+          </div>
+          <div class="pipeline-kpis">
+            <div class="pkpi">Open pipeline<strong class="mono">$412,500</strong></div>
+            <div class="pkpi">Expected revenue<strong class="mono">$164,925</strong></div>
+          </div>
+        </div>
+
+        <div class="board-split">
+          <!-- Open Pipeline Group (4 Columns) -->
+          <div class="board-group">
+            <div class="group-label">
+              <span>Active pipeline</span>
+              <span class="mono">11 open deals</span>
+            </div>
+            <div class="cols-4">
+              <div class="stage-col">
+                <div class="stage-head">
+                  <div class="stage-head-top">
+                    <span class="stage-title"><span class="stage-chip" style="background: var(--sea-green);"></span>New</span>
+                    <button class="add-mini">+</button>
+                  </div>
+                  <div class="stage-sums mono"><strong>$94,000</strong><span>$9,400</span></div>
+                </div>
+                <div class="d-card">
+                  <div class="d-name">Kestrel Solar Monitoring</div>
+                  <div class="d-org">Kestrel Energy</div>
+                  <div class="d-row mono"><span class="d-val">$38,000</span><span class="d-prob">10%</span></div>
+                  <div class="d-foot mono"><span>Feb 12</span></div>
+                </div>
+                <div class="d-card">
+                  <div class="d-name">Clearwater Clinic Intake</div>
+                  <div class="d-org">Clearwater Medical</div>
+                  <div class="d-row mono"><span class="d-val">$32,000</span><span class="d-prob">10%</span></div>
+                  <div class="d-foot mono"><span>Feb 26</span></div>
+                </div>
+                <div class="d-card">
+                  <div class="d-name">Pinecrest Audit Toolkit</div>
+                  <div class="d-org">Pinecrest Advisors</div>
+                  <div class="d-row mono"><span class="d-val">$24,000</span><span class="d-prob">10%</span></div>
+                  <div class="d-foot mono"><span>Mar 08</span></div>
+                </div>
+              </div>
+
+              <div class="stage-col">
+                <div class="stage-head">
+                  <div class="stage-head-top">
+                    <span class="stage-title"><span class="stage-chip" style="background: var(--marigold);"></span>Qualified</span>
+                    <button class="add-mini">+</button>
+                  </div>
+                  <div class="stage-sums mono"><strong>$112,500</strong><span>$28,125</span></div>
+                </div>
+                <div class="d-card">
+                  <div class="d-name">Summit Freight Portal</div>
+                  <div class="d-org">Summit Freight Co.</div>
+                  <div class="d-row mono"><span class="d-val">$46,000</span><span class="d-prob">25%</span></div>
+                  <div class="d-foot mono"><span>Jan 22</span></div>
+                </div>
+                <div class="d-card d-card-overdue">
+                  <div class="d-name">Redwood Packaging Q4</div>
+                  <div class="d-org">Redwood Packaging</div>
+                  <div class="d-row mono"><span class="d-val">$36,500</span><span class="d-prob">25%</span></div>
+                  <div class="d-foot mono"><span>Dec 05</span><span class="overdue-pill">Overdue</span></div>
+                </div>
+                <div class="d-card">
+                  <div class="d-name">Veridian Lab Inventory</div>
+                  <div class="d-org">Veridian Biotech</div>
+                  <div class="d-row mono"><span class="d-val">$30,000</span><span class="d-prob">25%</span></div>
+                  <div class="d-foot mono"><span>Feb 04</span></div>
+                </div>
+              </div>
+
+              <div class="stage-col">
+                <div class="stage-head">
+                  <div class="stage-head-top">
+                    <span class="stage-title"><span class="stage-chip" style="background: var(--coral);"></span>Proposal</span>
+                    <button class="add-mini">+</button>
+                  </div>
+                  <div class="stage-sums mono"><strong>$118,000</strong><span>$59,000</span></div>
+                </div>
+                <div class="d-card">
+                  <div class="d-name">Cedar Mill ERP Add-on</div>
+                  <div class="d-org">Cedar Mill Timber</div>
+                  <div class="d-row mono"><span class="d-val">$52,000</span><span class="d-prob">50%</span></div>
+                  <div class="d-foot mono"><span>Jan 15</span></div>
+                </div>
+                <div class="d-card">
+                  <div class="d-name">Cobalt Studio Billing</div>
+                  <div class="d-org">Cobalt Design Group</div>
+                  <div class="d-row mono"><span class="d-val">$36,000</span><span class="d-prob">50%</span></div>
+                  <div class="d-foot mono"><span>Jan 28</span></div>
+                </div>
+                <div class="d-card">
+                  <div class="d-name">Bayside Cold Chain Sync</div>
+                  <div class="d-org">Bayside Foods</div>
+                  <div class="d-row mono"><span class="d-val">$30,000</span><span class="d-prob">50%</span></div>
+                  <div class="d-foot mono"><span>Feb 01</span></div>
+                </div>
+              </div>
+
+              <div class="stage-col">
+                <div class="stage-head">
+                  <div class="stage-head-top">
+                    <span class="stage-title"><span class="stage-chip" style="background: var(--cerulean);"></span>Negotiation</span>
+                    <button class="add-mini">+</button>
+                  </div>
+                  <div class="stage-sums mono"><strong>$88,000</strong><span>$68,400</span></div>
+                </div>
+                <div class="d-card d-card-overdue">
+                  <div class="d-name">Harbor Logistics Renewal</div>
+                  <div class="d-org">Harbor Logistics</div>
+                  <div class="d-row mono"><span class="d-val">$48,000</span><span class="d-prob">80%</span></div>
+                  <div class="d-foot mono"><span>Dec 08</span><span class="overdue-pill">Overdue</span></div>
+                </div>
+                <div class="d-card">
+                  <div class="d-name">Northstar Health Analytics</div>
+                  <div class="d-org">Northstar Health</div>
+                  <div class="d-row mono"><span class="d-val">$40,000</span><span class="d-prob">75%</span></div>
+                  <div class="d-foot mono"><span>Dec 21</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Closed Outcomes Group (2 Columns) -->
+          <div class="board-group board-group-closed">
+            <div class="group-label">
+              <span>Closed outcomes</span>
+              <span class="mono">4 recent</span>
+            </div>
+            <div class="cols-2">
+              <div class="stage-col">
+                <div class="stage-head">
+                  <div class="stage-head-top">
+                    <span class="stage-title"><span class="stage-chip" style="background: var(--ink);"></span>Won</span>
+                    <button class="add-mini">+</button>
+                  </div>
+                  <div class="stage-sums mono"><strong>$74,500</strong><span>100%</span></div>
+                </div>
+                <div class="d-card">
+                  <div class="d-name">Brightleaf POS Rollout</div>
+                  <div class="d-org">Brightleaf Retail</div>
+                  <div class="d-row mono"><span class="d-val">$44,500</span><span class="d-prob" style="color: var(--sea-green-text);">Won</span></div>
+                  <div class="d-foot mono"><span>Dec 12</span></div>
+                </div>
+                <div class="d-card">
+                  <div class="d-name">Alder Works CRM Pack</div>
+                  <div class="d-org">Alder Manufacturing</div>
+                  <div class="d-row mono"><span class="d-val">$30,000</span><span class="d-prob" style="color: var(--sea-green-text);">Won</span></div>
+                  <div class="d-foot mono"><span>Nov 29</span></div>
+                </div>
+              </div>
+
+              <div class="stage-col">
+                <div class="stage-head">
+                  <div class="stage-head-top">
+                    <span class="stage-title"><span class="stage-chip" style="background: #8AA3AC;"></span>Lost</span>
+                    <button class="add-mini">+</button>
+                  </div>
+                  <div class="stage-sums mono"><strong>$41,000</strong><span>0%</span></div>
+                </div>
+                <div class="d-card">
+                  <div class="d-name">Granite Quarry Dispatch</div>
+                  <div class="d-org">Granite Supply</div>
+                  <div class="d-row mono"><span class="d-val">$26,000</span><span class="d-prob">0%</span></div>
+                  <div class="d-foot mono"><span>Nov 18</span></div>
+                </div>
+                <div class="d-card">
+                  <div class="d-name">Linden Press Subscription</div>
+                  <div class="d-org">Linden Publishing</div>
+                  <div class="d-row mono"><span class="d-val">$15,000</span><span class="d-prob">0%</span></div>
+                  <div class="d-foot mono"><span>Oct 27</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
