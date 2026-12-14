@@ -110,17 +110,27 @@ export function DataTable<TData>({
                             className="sort-btn"
                             onClick={header.column.getToggleSortingHandler()}
                           >
-                            {flexRender(header.column.columnDef.header, header.getContext())}
+                            {flexRender(
+                              header.column.columnDef.header,
+                              header.getContext(),
+                            )}
                             {sorted === 'asc' ? (
                               <ArrowUp size={13} aria-hidden="true" />
                             ) : sorted === 'desc' ? (
                               <ArrowDown size={13} aria-hidden="true" />
                             ) : (
-                              <ArrowUpDown size={13} style={{ opacity: 0.45 }} aria-hidden="true" />
+                              <ArrowUpDown
+                                size={13}
+                                style={{ opacity: 0.45 }}
+                                aria-hidden="true"
+                              />
                             )}
                           </button>
                         ) : (
-                          flexRender(header.column.columnDef.header, header.getContext())
+                          flexRender(
+                            header.column.columnDef.header,
+                            header.getContext(),
+                          )
                         )}
                       </th>
                     );
@@ -133,7 +143,10 @@ export function DataTable<TData>({
                 <tr key={row.id}>
                   {row.getVisibleCells().map((cell) => (
                     <td key={cell.id}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      {flexRender(
+                        cell.column.columnDef.cell,
+                        cell.getContext(),
+                      )}
                     </td>
                   ))}
                 </tr>

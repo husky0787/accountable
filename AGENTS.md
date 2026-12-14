@@ -16,8 +16,9 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 - Read only the current change's folder, the one named after the branch you're on. Don't read other change folders: they're history, and `docs/spec.md` already describes what they built.
 - A change updates `docs/spec.md` so that, once merged, it describes the product with the change in place.
 
-## Testing
+## Testing & Checks
 
-- Run `npm test` from the repository root to execute all backend unit tests (`pytest`), frontend unit tests (`vitest`), and Playwright end-to-end tests. It exits non-zero if any suite fails.
+- Run `npm test` from the repository root to execute all backend unit tests (`pytest` with >=80% coverage), frontend unit tests (`vitest` with >=80% coverage), and Playwright end-to-end tests. It exits non-zero if any suite fails.
+- Run `npm run check` from the repository root to verify secret scanning (`gitleaks`), formatting (`ruff format`, `prettier`), linting & max complexity 15 (`ruff check`, `eslint`), type checking (`ty`, `tsc`), and `npm test` (with >=80% unit test coverage). Use `npm run check:quick` to run the same checks without Playwright end-to-end tests, and `npm run format` to fix formatting.
 
 Update `docs/STATUS.md` when you finish a piece of work

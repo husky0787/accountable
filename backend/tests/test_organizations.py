@@ -22,7 +22,9 @@ def test_organization_crud_and_validation(client: TestClient) -> None:
 
     # Unknown ID -> 404
     assert client.get("/api/organizations/9999").status_code == 404
-    assert client.put("/api/organizations/9999", json={"name": "Nope"}).status_code == 404
+    assert (
+        client.put("/api/organizations/9999", json={"name": "Nope"}).status_code == 404
+    )
     assert client.delete("/api/organizations/9999").status_code == 404
 
     # Create
@@ -58,7 +60,11 @@ def test_organization_search_sort_and_delete_unlinking(client: TestClient) -> No
     ).json()
     org_b = client.post(
         "/api/organizations",
-        json={"name": "Alpha Clinics", "industry": "Healthcare", "notes": "Regional group"},
+        json={
+            "name": "Alpha Clinics",
+            "industry": "Healthcare",
+            "notes": "Regional group",
+        },
     ).json()
 
     # Search by notes
@@ -66,7 +72,9 @@ def test_organization_search_sort_and_delete_unlinking(client: TestClient) -> No
     assert [o["id"] for o in searched] == [org_a["id"]]
 
     # Sort ascending / descending
-    asc_list = client.get("/api/organizations", params={"sort_by": "name", "sort_dir": "asc"}).json()
+    asc_list = client.get(
+        "/api/organizations", params={"sort_by": "name", "sort_dir": "asc"}
+    ).json()
     desc_list = client.get(
         "/api/organizations", params={"sort_by": "name", "sort_dir": "desc"}
     ).json()

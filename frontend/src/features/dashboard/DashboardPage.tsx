@@ -2,7 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, type DashboardData } from '../../api';
 import { ActivityTypeBadge, DueBadge } from '../../components/Badges';
-import { formatCalendarDate, formatCurrency, formatTimestamp } from '../../format';
+import {
+  formatCalendarDate,
+  formatCurrency,
+  formatTimestamp,
+} from '../../format';
 import { DashboardCharts } from './DashboardCharts';
 import { SalesFunnel } from './SalesFunnel';
 
@@ -18,20 +22,41 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
   const [completingId, setCompletingId] = useState<number | null>(null);
 
   const loadDashboard = useCallback(async () => {
-    setError(null);
     try {
       const result = await api.dashboard.get();
       setData(result);
+      setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load dashboard.');
+      setError(
+        err instanceof Error ? err.message : 'Unable to load dashboard.',
+      );
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadDashboard();
-  }, [loadDashboard, refreshKey]);
+    let cancelled = false;
+    api.dashboard
+      .get()
+      .then((result) => {
+        if (cancelled) return;
+        setData(result);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(
+          err instanceof Error ? err.message : 'Unable to load dashboard.',
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
 
   async function handleCompleteFollowUp(activityId: number) {
     setCompletingId(activityId);
@@ -40,7 +65,9 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
       await api.activities.update(activityId, { follow_up_done: true });
       await loadDashboard();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to update follow-up.');
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to update follow-up.',
+      );
     } finally {
       setCompletingId(null);
     }
@@ -57,12 +84,18 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
   }
 
   if (!data) {
-    return <div className="error-banner">{error ?? 'Dashboard data unavailable.'}</div>;
+    return (
+      <div className="error-banner">
+        {error ?? 'Dashboard data unavailable.'}
+      </div>
+    );
   }
 
   const { kpis } = data;
   const overdueFollowUps = data.follow_ups.filter(
-    (item) => (item.due_status ?? (item.is_overdue ? 'overdue' : 'upcoming')) === 'overdue',
+    (item) =>
+      (item.due_status ?? (item.is_overdue ? 'overdue' : 'upcoming')) ===
+      'overdue',
   ).length;
   const upcomingFollowUps = data.follow_ups.length - overdueFollowUps;
   const recentItems = data.recent_activities.slice(0, 7);
@@ -79,51 +112,79 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
         <div className="date-chip mono">{todayLabel}</div>
       </div>
 
-      {(actionError || error) && <div className="error-banner">{actionError ?? error}</div>}
+      {(actionError || error) && (
+        <div className="error-banner">{actionError ?? error}</div>
+      )}
 
       {/* Hero Band: 2x2 KPI Ledger + Tapered Sales Funnel */}
       <div className="hero-grid">
         <div className="kpi-ledger">
           <article className="kpi-card" data-testid="kpi-open-pipeline">
             <div className="kpi-label">
-              <span className="kpi-swatch" style={{ background: 'var(--sea-green)' }} />
+              <span
+                className="kpi-swatch"
+                style={{ background: 'var(--sea-green)' }}
+              />
               Open pipeline
             </div>
-            <div className="kpi-value mono">{formatCurrency(kpis.open_pipeline_value)}</div>
+            <div className="kpi-value mono">
+              {formatCurrency(kpis.open_pipeline_value)}
+            </div>
             <div className="kpi-note">
-              {kpis.open_deals_count} active {kpis.open_deals_count === 1 ? 'deal' : 'deals'}
-              {kpis.overdue_deals_count > 0 ? ` · ${kpis.overdue_deals_count} overdue` : ''}
+              {kpis.open_deals_count} active{' '}
+              {kpis.open_deals_count === 1 ? 'deal' : 'deals'}
+              {kpis.overdue_deals_count > 0
+                ? ` · ${kpis.overdue_deals_count} overdue`
+                : ''}
             </div>
           </article>
 
           <article className="kpi-card" data-testid="kpi-expected-revenue">
             <div className="kpi-label">
-              <span className="kpi-swatch" style={{ background: 'var(--marigold)' }} />
+              <span
+                className="kpi-swatch"
+                style={{ background: 'var(--marigold)' }}
+              />
               Expected revenue
             </div>
-            <div className="kpi-value mono">{formatCurrency(kpis.open_expected_revenue)}</div>
+            <div className="kpi-value mono">
+              {formatCurrency(kpis.open_expected_revenue)}
+            </div>
             <div className="kpi-note">Weighted by close probability</div>
           </article>
 
           <article className="kpi-card" data-testid="kpi-won-revenue">
             <div className="kpi-label">
-              <span className="kpi-swatch" style={{ background: 'var(--cerulean)' }} />
+              <span
+                className="kpi-swatch"
+                style={{ background: 'var(--cerulean)' }}
+              />
               Won revenue
             </div>
-            <div className="kpi-value mono">{formatCurrency(kpis.won_revenue_total)}</div>
+            <div className="kpi-value mono">
+              {formatCurrency(kpis.won_revenue_total)}
+            </div>
             <div className="kpi-note">
-              <strong>+{formatCurrency(kpis.won_this_month_revenue)}</strong> closed this month
+              <strong>+{formatCurrency(kpis.won_this_month_revenue)}</strong>{' '}
+              closed this month
             </div>
           </article>
 
           <article className="kpi-card" data-testid="kpi-deals-won">
             <div className="kpi-label">
-              <span className="kpi-swatch" style={{ background: 'var(--coral)' }} />
+              <span
+                className="kpi-swatch"
+                style={{ background: 'var(--coral)' }}
+              />
               Deals won
             </div>
             <div className="kpi-value mono">{kpis.won_deals_count}</div>
             <div className="kpi-note">
-              All won · <span className="mono">{formatCurrency(kpis.average_won_value)}</span> avg
+              All won ·{' '}
+              <span className="mono">
+                {formatCurrency(kpis.average_won_value)}
+              </span>{' '}
+              avg
             </div>
           </article>
         </div>
@@ -156,7 +217,11 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
           ) : (
             <div className="followup-list">
               {data.follow_ups.map((item) => (
-                <div key={item.id} className="followup-item" data-followup-id={item.id}>
+                <div
+                  key={item.id}
+                  className="followup-item"
+                  data-followup-id={item.id}
+                >
                   <div className="followup-left">
                     <input
                       type="checkbox"
@@ -179,12 +244,18 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
                         }}
                       >
                         {item.contact_id && item.contact_name && (
-                          <Link to={`/contacts/${item.contact_id}`} className="record-link">
+                          <Link
+                            to={`/contacts/${item.contact_id}`}
+                            className="record-link"
+                          >
                             {item.contact_name}
                           </Link>
                         )}
                         {item.deal_id && item.deal_name && (
-                          <Link to={`/deals/${item.deal_id}`} className="record-link">
+                          <Link
+                            to={`/deals/${item.deal_id}`}
+                            className="record-link"
+                          >
                             {item.deal_name}
                           </Link>
                         )}
@@ -193,7 +264,10 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
                   </div>
 
                   <DueBadge
-                    dueStatus={item.due_status ?? (item.is_overdue ? 'overdue' : 'upcoming')}
+                    dueStatus={
+                      item.due_status ??
+                      (item.is_overdue ? 'overdue' : 'upcoming')
+                    }
                     label={formatCalendarDate(item.follow_up_date)}
                   />
                 </div>
@@ -205,7 +279,9 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
         <section className="panel" aria-label="Recent activity">
           <div className="panel-header">
             <h2 className="panel-title">Recent activity</h2>
-            <span className="panel-meta">Latest notes, calls, and stage changes</span>
+            <span className="panel-meta">
+              Latest notes, calls, and stage changes
+            </span>
           </div>
 
           {recentItems.length === 0 ? (
@@ -221,21 +297,30 @@ export function DashboardPage({ refreshKey = 0 }: DashboardPageProps) {
                     <div className="recent-text">{item.description}</div>
                     <div className="recent-context">
                       {item.deal_id && item.deal_name && (
-                        <Link to={`/deals/${item.deal_id}`} className="record-link-muted">
+                        <Link
+                          to={`/deals/${item.deal_id}`}
+                          className="record-link-muted"
+                        >
                           {item.deal_name}
                         </Link>
                       )}
-                      {item.deal_id && item.deal_name && item.contact_id && item.contact_name && (
-                        <span> · </span>
-                      )}
+                      {item.deal_id &&
+                        item.deal_name &&
+                        item.contact_id &&
+                        item.contact_name && <span> · </span>}
                       {item.contact_id && item.contact_name && (
-                        <Link to={`/contacts/${item.contact_id}`} className="record-link-muted">
+                        <Link
+                          to={`/contacts/${item.contact_id}`}
+                          className="record-link-muted"
+                        >
                           {item.contact_name}
                         </Link>
                       )}
                     </div>
                   </div>
-                  <span className="recent-time mono">{formatTimestamp(item.occurred_at)}</span>
+                  <span className="recent-time mono">
+                    {formatTimestamp(item.occurred_at)}
+                  </span>
                 </div>
               ))}
             </div>

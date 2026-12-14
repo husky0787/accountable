@@ -5,10 +5,21 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import Connection, and_, asc, delete, desc, func, insert, or_, select, update
+from sqlalchemy import (
+    Connection,
+    and_,
+    asc,
+    delete,
+    desc,
+    func,
+    insert,
+    or_,
+    select,
+    update,
+)
 
 from backend.crm.activities import log_stage_change, serialize_activity
-from backend.db import activities, contacts, deals, organizations, utcnow
+from backend.db import activities, contacts, deals, inserted_id, organizations, utcnow
 
 DEAL_STAGES = ("New", "Qualified", "Proposal", "Negotiation", "Won", "Lost")
 OPEN_STAGES = ("New", "Qualified", "Proposal", "Negotiation")
@@ -70,7 +81,9 @@ class DealMove(BaseModel):
 
 
 def is_deal_overdue(stage: str, close_date: date | None) -> bool:
-    return bool(stage in OPEN_STAGES and close_date is not None and close_date < date.today())
+    return bool(
+        stage in OPEN_STAGES and close_date is not None and close_date < date.today()
+    )
 
 
 def _serialize_deal(
@@ -106,11 +119,15 @@ def _serialize_deal(
 
 
 def _stage_deal_ids(conn: Connection, stage: str) -> list[int]:
-    rows = conn.execute(
-        select(deals.c.id)
-        .where(deals.c.stage == stage)
-        .order_by(asc(deals.c.position), asc(deals.c.id))
-    ).scalars().all()
+    rows = (
+        conn.execute(
+            select(deals.c.id)
+            .where(deals.c.stage == stage)
+            .order_by(asc(deals.c.position), asc(deals.c.id))
+        )
+        .scalars()
+        .all()
+    )
     return [int(item) for item in rows]
 
 
@@ -127,9 +144,9 @@ def _fetch_enriched_deal(conn: Connection, deal_id: int) -> dict | None:
             contacts.c.name.label("contact_name"),
         )
         .select_from(
-            deals.outerjoin(organizations, deals.c.organization_id == organizations.c.id).outerjoin(
-                contacts, deals.c.contact_id == contacts.c.id
-            )
+            deals.outerjoin(
+                organizations, deals.c.organization_id == organizations.c.id
+            ).outerjoin(contacts, deals.c.contact_id == contacts.c.id)
         )
         .where(deals.c.id == deal_id)
     )
@@ -137,7 +154,9 @@ def _fetch_enriched_deal(conn: Connection, deal_id: int) -> dict | None:
     if row is None:
         return None
     act_count = conn.execute(
-        select(func.count()).select_from(activities).where(activities.c.deal_id == deal_id)
+        select(func.count())
+        .select_from(activities)
+        .where(activities.c.deal_id == deal_id)
     ).scalar_one()
     sole_act_count = conn.execute(
         select(func.count())
@@ -163,7 +182,9 @@ def _validate_deal_links(
         if exists is None:
             raise HTTPException(status_code=404, detail="Organization not found")
     if contact_id is not None:
-        exists = conn.execute(select(contacts.c.id).where(contacts.c.id == contact_id)).first()
+        exists = conn.execute(
+            select(contacts.c.id).where(contacts.c.id == contact_id)
+        ).first()
         if exists is None:
             raise HTTPException(status_code=404, detail="Contact not found")
 
@@ -179,19 +200,26 @@ def list_deals(
     engine = request.app.state.engine
 
     act_subq = (
-        select(activities.c.deal_id, func.count(activities.c.id).label("activities_count"))
+        select(
+            activities.c.deal_id, func.count(activities.c.id).label("activities_count")
+        )
         .group_by(activities.c.deal_id)
         .subquery()
     )
     sole_act_subq = (
-        select(activities.c.deal_id, func.count(activities.c.id).label("sole_activities_count"))
+        select(
+            activities.c.deal_id,
+            func.count(activities.c.id).label("sole_activities_count"),
+        )
         .where(activities.c.contact_id.is_(None))
         .group_by(activities.c.deal_id)
         .subquery()
     )
     org_name_col = organizations.c.name.label("organization_name")
     contact_name_col = contacts.c.name.label("contact_name")
-    act_count_col = func.coalesce(act_subq.c.activities_count, 0).label("activities_count")
+    act_count_col = func.coalesce(act_subq.c.activities_count, 0).label(
+        "activities_count"
+    )
     sole_act_count_col = func.coalesce(sole_act_subq.c.sole_activities_count, 0).label(
         "sole_activities_count"
     )
@@ -278,8 +306,10 @@ def create_deal(payload: DealCreate, request: Request) -> dict:
                 updated_at=now,
             )
         )
-        deal_id = int(res.inserted_primary_key[0])
-        return _fetch_enriched_deal(conn, deal_id)
+        deal_id = inserted_id(res)
+        created = _fetch_enriched_deal(conn, deal_id)
+        assert created is not None
+        return created
 
 
 @router.get("/{deal_id}")
@@ -294,7 +324,9 @@ def get_deal(deal_id: int, request: Request) -> dict:
         if base["organization_id"] is not None:
             org_row = (
                 conn.execute(
-                    select(organizations).where(organizations.c.id == base["organization_id"])
+                    select(organizations).where(
+                        organizations.c.id == base["organization_id"]
+                    )
                 )
                 .mappings()
                 .first()
@@ -310,7 +342,9 @@ def get_deal(deal_id: int, request: Request) -> dict:
         contact = None
         if base["contact_id"] is not None:
             contact_row = (
-                conn.execute(select(contacts).where(contacts.c.id == base["contact_id"]))
+                conn.execute(
+                    select(contacts).where(contacts.c.id == base["contact_id"])
+                )
                 .mappings()
                 .first()
             )
@@ -328,7 +362,9 @@ def get_deal(deal_id: int, request: Request) -> dict:
             conn.execute(
                 select(activities, contacts.c.name.label("contact_name"))
                 .select_from(
-                    activities.outerjoin(contacts, activities.c.contact_id == contacts.c.id)
+                    activities.outerjoin(
+                        contacts, activities.c.contact_id == contacts.c.id
+                    )
                 )
                 .where(activities.c.deal_id == deal_id)
                 .order_by(desc(activities.c.occurred_at), desc(activities.c.id))
@@ -358,7 +394,9 @@ def update_deal(deal_id: int, payload: DealUpdate, request: Request) -> dict:
     engine = request.app.state.engine
     now = utcnow()
     with engine.begin() as conn:
-        existing = conn.execute(select(deals).where(deals.c.id == deal_id)).mappings().first()
+        existing = (
+            conn.execute(select(deals).where(deals.c.id == deal_id)).mappings().first()
+        )
         if existing is None:
             raise HTTPException(status_code=404, detail="Deal not found")
 
@@ -379,7 +417,11 @@ def update_deal(deal_id: int, payload: DealUpdate, request: Request) -> dict:
             values["close_date"] = payload.close_date
 
         old_stage = existing["stage"]
-        new_stage = payload.stage if ("stage" in fields and payload.stage is not None) else old_stage
+        new_stage = (
+            payload.stage
+            if ("stage" in fields and payload.stage is not None)
+            else old_stage
+        )
         stage_changed = new_stage != old_stage
 
         if stage_changed:
@@ -392,12 +434,17 @@ def update_deal(deal_id: int, payload: DealUpdate, request: Request) -> dict:
             if (
                 new_stage in ("Won", "Lost")
                 and "close_date" not in fields
-                and (existing["close_date"] is None or existing["close_date"] > date.today())
+                and (
+                    existing["close_date"] is None
+                    or existing["close_date"] > date.today()
+                )
             ):
                 values["close_date"] = date.today()
 
             # Move to end of new stage and compact old stage.
-            old_ids = [did for did in _stage_deal_ids(conn, old_stage) if did != deal_id]
+            old_ids = [
+                did for did in _stage_deal_ids(conn, old_stage) if did != deal_id
+            ]
             new_ids = _stage_deal_ids(conn, new_stage)
             values["position"] = len(new_ids)
             conn.execute(update(deals).where(deals.c.id == deal_id).values(**values))
@@ -417,7 +464,9 @@ def update_deal(deal_id: int, payload: DealUpdate, request: Request) -> dict:
                 values["probability"] = int(payload.probability)
             conn.execute(update(deals).where(deals.c.id == deal_id).values(**values))
 
-        return _fetch_enriched_deal(conn, deal_id)
+        updated = _fetch_enriched_deal(conn, deal_id)
+        assert updated is not None
+        return updated
 
 
 @router.patch("/{deal_id}/move")
@@ -425,7 +474,9 @@ def move_deal(deal_id: int, payload: DealMove, request: Request) -> dict:
     engine = request.app.state.engine
     now = utcnow()
     with engine.begin() as conn:
-        existing = conn.execute(select(deals).where(deals.c.id == deal_id)).mappings().first()
+        existing = (
+            conn.execute(select(deals).where(deals.c.id == deal_id)).mappings().first()
+        )
         if existing is None:
             raise HTTPException(status_code=404, detail="Deal not found")
 
@@ -433,14 +484,22 @@ def move_deal(deal_id: int, payload: DealMove, request: Request) -> dict:
         new_stage = payload.stage
 
         if new_stage == old_stage:
-            ordered = [did for did in _stage_deal_ids(conn, old_stage) if did != deal_id]
+            ordered = [
+                did for did in _stage_deal_ids(conn, old_stage) if did != deal_id
+            ]
             target_idx = min(max(payload.position, 0), len(ordered))
             ordered.insert(target_idx, deal_id)
             _reindex_stage(conn, ordered)
-            conn.execute(update(deals).where(deals.c.id == deal_id).values(updated_at=now))
+            conn.execute(
+                update(deals).where(deals.c.id == deal_id).values(updated_at=now)
+            )
         else:
-            old_ordered = [did for did in _stage_deal_ids(conn, old_stage) if did != deal_id]
-            new_ordered = [did for did in _stage_deal_ids(conn, new_stage) if did != deal_id]
+            old_ordered = [
+                did for did in _stage_deal_ids(conn, old_stage) if did != deal_id
+            ]
+            new_ordered = [
+                did for did in _stage_deal_ids(conn, new_stage) if did != deal_id
+            ]
             target_idx = min(max(payload.position, 0), len(new_ordered))
             new_ordered.insert(target_idx, deal_id)
 
@@ -455,7 +514,9 @@ def move_deal(deal_id: int, payload: DealMove, request: Request) -> dict:
             ):
                 move_values["close_date"] = date.today()
 
-            conn.execute(update(deals).where(deals.c.id == deal_id).values(**move_values))
+            conn.execute(
+                update(deals).where(deals.c.id == deal_id).values(**move_values)
+            )
             _reindex_stage(conn, old_ordered)
             _reindex_stage(conn, new_ordered)
 
@@ -467,14 +528,18 @@ def move_deal(deal_id: int, payload: DealMove, request: Request) -> dict:
                 new_stage=new_stage,
             )
 
-        return _fetch_enriched_deal(conn, deal_id)
+        moved = _fetch_enriched_deal(conn, deal_id)
+        assert moved is not None
+        return moved
 
 
 @router.delete("/{deal_id}")
 def delete_deal(deal_id: int, request: Request) -> dict:
     engine = request.app.state.engine
     with engine.begin() as conn:
-        existing = conn.execute(select(deals).where(deals.c.id == deal_id)).mappings().first()
+        existing = (
+            conn.execute(select(deals).where(deals.c.id == deal_id)).mappings().first()
+        )
         if existing is None:
             raise HTTPException(status_code=404, detail="Deal not found")
 
@@ -486,7 +551,12 @@ def delete_deal(deal_id: int, request: Request) -> dict:
         ).rowcount
         unlinked_activities = conn.execute(
             update(activities)
-            .where(and_(activities.c.deal_id == deal_id, activities.c.contact_id.is_not(None)))
+            .where(
+                and_(
+                    activities.c.deal_id == deal_id,
+                    activities.c.contact_id.is_not(None),
+                )
+            )
             .values(deal_id=None)
         ).rowcount
         conn.execute(delete(deals).where(deals.c.id == deal_id))

@@ -15,7 +15,9 @@ from backend.db import create_db_engine, init_db
 from backend.seed import seed_if_empty
 
 
-def create_app(engine: Engine | None = None, *, seed_on_startup: bool = True) -> FastAPI:
+def create_app(
+    engine: Engine | None = None, *, seed_on_startup: bool = True
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         db_engine = app.state.engine or create_db_engine()

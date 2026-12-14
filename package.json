@@ -9,8 +9,11 @@
     "dev:backend": "uv run uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000",
     "dev:frontend": "npm --workspace frontend run dev",
     "seed": "uv run python -m backend.seed --reset",
+    "check": "node scripts/check.mjs",
+    "check:quick": "node scripts/check.mjs --quick",
+    "format": "node scripts/format.mjs",
     "test": "node scripts/test.mjs",
-    "test:backend": "uv run pytest",
+    "test:backend": "uv run pytest --cov",
     "test:frontend": "npm --workspace frontend run test",
     "test:e2e": "playwright test"
   },

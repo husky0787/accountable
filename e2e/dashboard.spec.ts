@@ -38,6 +38,8 @@ test('Dashboard renders KPIs, funnel, charts, completes follow-up, and updates w
   const initialWonCount = Number(initialWonText?.trim() || '0');
 
   await page.getByRole('link', { name: 'Deals' }).click();
+  await expect(page).toHaveURL(/\/deals$/);
+  await expect(page.getByRole('heading', { name: 'Deals', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Northwind Midwest Hub Expansion' }).click();
   await page.getByLabel('Quick stage update').selectOption('Won');
   await expect(page.getByText('Moved from Negotiation to Won')).toBeVisible();

@@ -5,14 +5,21 @@ from datetime import date, timedelta
 from fastapi.testclient import TestClient
 
 
-def test_dashboard_exact_math_funnel_charts_and_live_updates(client: TestClient) -> None:
+def test_dashboard_exact_math_funnel_charts_and_live_updates(
+    client: TestClient,
+) -> None:
     today = date.today()
     contact = client.post("/api/contacts", json={"name": "Elena Cho"}).json()
 
     # Create deals across all stages
     client.post(
         "/api/deals",
-        json={"name": "D-New", "stage": "New", "value": 10000, "close_date": today.isoformat()},
+        json={
+            "name": "D-New",
+            "stage": "New",
+            "value": 10000,
+            "close_date": today.isoformat(),
+        },
     )
     client.post(
         "/api/deals",
@@ -44,11 +51,21 @@ def test_dashboard_exact_math_funnel_charts_and_live_updates(client: TestClient)
     )
     client.post(
         "/api/deals",
-        json={"name": "D-Won", "stage": "Won", "value": 50000, "close_date": today.isoformat()},
+        json={
+            "name": "D-Won",
+            "stage": "Won",
+            "value": 50000,
+            "close_date": today.isoformat(),
+        },
     )
     client.post(
         "/api/deals",
-        json={"name": "D-Lost", "stage": "Lost", "value": 99000, "close_date": today.isoformat()},
+        json={
+            "name": "D-Lost",
+            "stage": "Lost",
+            "value": 99000,
+            "close_date": today.isoformat(),
+        },
     )
 
     # Add overdue, upcoming, and completed follow-ups
@@ -86,7 +103,7 @@ def test_dashboard_exact_math_funnel_charts_and_live_updates(client: TestClient)
 
     # Open pipeline excludes Lost & Won: 10k + 20k + 30k + 40k = 100k
     assert kpis["open_pipeline_value"] == 100000.0
-    # Expected: 10k*0.10 + 20k*0.25 + 30k*0.50 + 40k*0.75 = 1000 + 5000 + 15000 + 30000 = 51000
+    # Expected: 10k*0.10 + 20k*0.25 + 30k*0.50 + 40k*0.75 = 51000
     assert kpis["open_expected_revenue"] == 51000.0
     assert kpis["won_deals_count"] == 1
     assert kpis["won_revenue_total"] == 50000.0
@@ -116,12 +133,17 @@ def test_dashboard_exact_math_funnel_charts_and_live_updates(client: TestClient)
     assert dash["monthly_series"][-1]["lost_count"] == 1
 
     # Follow-ups exclude done items and sort ascending
-    assert [f["description"] for f in dash["follow_ups"]] == ["Overdue task", "Upcoming task"]
+    assert [f["description"] for f in dash["follow_ups"]] == [
+        "Overdue task",
+        "Upcoming task",
+    ]
     assert dash["follow_ups"][0]["is_overdue"] is True
     assert dash["follow_ups"][1]["is_overdue"] is False
 
-    # Move Proposal deal to Won -> updates KPIs, funnel, monthly chart, and recent_activities
-    client.patch(f"/api/deals/{prop_deal['id']}/move", json={"stage": "Won", "position": 0})
+    # Move Proposal deal to Won -> updates KPIs, funnel, monthly chart, and activities
+    client.patch(
+        f"/api/deals/{prop_deal['id']}/move", json={"stage": "Won", "position": 0}
+    )
     dash2 = client.get("/api/dashboard").json()
     assert dash2["kpis"]["open_pipeline_value"] == 70000.0
     assert dash2["kpis"]["won_deals_count"] == 2

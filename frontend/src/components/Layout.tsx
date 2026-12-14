@@ -33,7 +33,9 @@ export function Layout({ onNewDeal, children }: LayoutProps) {
               key={item.to}
               to={item.to}
               end={item.end}
-              className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+              className={({ isActive }) =>
+                `nav-link${isActive ? ' active' : ''}`
+              }
             >
               {item.label}
             </NavLink>

@@ -1,5 +1,6 @@
 export type ContactStatus = 'lead' | 'qualified' | 'customer';
-export type DealStage = 'New' | 'Qualified' | 'Proposal' | 'Negotiation' | 'Won' | 'Lost';
+export type DealStage =
+  'New' | 'Qualified' | 'Proposal' | 'Negotiation' | 'Won' | 'Lost';
 export type ActivityType = 'note' | 'call' | 'email' | 'stage_change';
 
 export interface Organization {
@@ -223,7 +224,8 @@ export const api = {
   organizations: {
     list: (params?: { search?: string; sort_by?: string; sort_dir?: string }) =>
       request<Organization[]>(`/api/organizations${toQuery(params)}`),
-    get: (id: number) => request<OrganizationDetail>(`/api/organizations/${id}`),
+    get: (id: number) =>
+      request<OrganizationDetail>(`/api/organizations/${id}`),
     create: (payload: OrganizationPayload) =>
       request<Organization>('/api/organizations', {
         method: 'POST',
@@ -235,14 +237,20 @@ export const api = {
         body: JSON.stringify(payload),
       }),
     delete: (id: number) =>
-      request<{ deleted: boolean; id: number; unlinked_contacts: number; unlinked_deals: number }>(
-        `/api/organizations/${id}`,
-        { method: 'DELETE' },
-      ),
+      request<{
+        deleted: boolean;
+        id: number;
+        unlinked_contacts: number;
+        unlinked_deals: number;
+      }>(`/api/organizations/${id}`, { method: 'DELETE' }),
   },
   contacts: {
-    list: (params?: { search?: string; status?: string; sort_by?: string; sort_dir?: string }) =>
-      request<Contact[]>(`/api/contacts${toQuery(params)}`),
+    list: (params?: {
+      search?: string;
+      status?: string;
+      sort_by?: string;
+      sort_dir?: string;
+    }) => request<Contact[]>(`/api/contacts${toQuery(params)}`),
     get: (id: number) => request<ContactDetail>(`/api/contacts/${id}`),
     create: (payload: ContactPayload) =>
       request<Contact>('/api/contacts', {
@@ -264,8 +272,12 @@ export const api = {
       }>(`/api/contacts/${id}`, { method: 'DELETE' }),
   },
   deals: {
-    list: (params?: { search?: string; stage?: string; sort_by?: string; sort_dir?: string }) =>
-      request<Deal[]>(`/api/deals${toQuery(params)}`),
+    list: (params?: {
+      search?: string;
+      stage?: string;
+      sort_by?: string;
+      sort_dir?: string;
+    }) => request<Deal[]>(`/api/deals${toQuery(params)}`),
     get: (id: number) => request<DealDetail>(`/api/deals/${id}`),
     create: (payload: DealPayload & { name: string }) =>
       request<Deal>('/api/deals', {
@@ -291,7 +303,9 @@ export const api = {
       }>(`/api/deals/${id}`, { method: 'DELETE' }),
   },
   activities: {
-    create: (payload: ActivityPayload & { type: ActivityType; description: string }) =>
+    create: (
+      payload: ActivityPayload & { type: ActivityType; description: string },
+    ) =>
       request<Activity>('/api/activities', {
         method: 'POST',
         body: JSON.stringify(payload),

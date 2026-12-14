@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { api, type Deal } from '../../api';
@@ -64,15 +65,30 @@ describe('PipelinePage', () => {
       </MemoryRouter>,
     );
 
-    await waitFor(() => expect(screen.getByText('New Deal A')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('New Deal A')).toBeInTheDocument(),
+    );
 
-    for (const stage of ['New', 'Qualified', 'Proposal', 'Negotiation', 'Won', 'Lost']) {
-      expect(screen.getByLabelText(`${stage} stage column`)).toBeInTheDocument();
+    for (const stage of [
+      'New',
+      'Qualified',
+      'Proposal',
+      'Negotiation',
+      'Won',
+      'Lost',
+    ]) {
+      expect(
+        screen.getByLabelText(`${stage} stage column`),
+      ).toBeInTheDocument();
     }
 
     // Open pipeline = 10,000 + 40,000 = $50,000; Expected = 1,000 + 20,000 = $21,000
-    expect(screen.getByTestId('pipeline-open-value')).toHaveTextContent('$50,000');
-    expect(screen.getByTestId('pipeline-expected-revenue')).toHaveTextContent('$21,000');
+    expect(screen.getByTestId('pipeline-open-value')).toHaveTextContent(
+      '$50,000',
+    );
+    expect(screen.getByTestId('pipeline-expected-revenue')).toHaveTextContent(
+      '$21,000',
+    );
     expect(screen.getByText('Overdue')).toBeInTheDocument();
   });
 
@@ -83,5 +99,38 @@ describe('PipelinePage', () => {
     expect(updated.probability).toBe(75);
     expect(updated.expected_revenue).toBe(7500);
     expect(updated.position).toBe(0);
+
+    const sameStage = applyDealMove(sampleDeals, 2, 'Proposal', 0);
+    expect(sameStage.find((d) => d.id === 2)?.probability).toBe(50);
+
+    expect(applyDealMove(sampleDeals, 999, 'Won', 0)).toEqual(sampleDeals);
+  });
+
+  it('opens new deal modal pre-selected for a column and creates a deal', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api.deals, 'list').mockResolvedValue(sampleDeals);
+    vi.spyOn(api.organizations, 'list').mockResolvedValue([]);
+    vi.spyOn(api.contacts, 'list').mockResolvedValue([]);
+    const createDeal = vi
+      .spyOn(api.deals, 'create')
+      .mockResolvedValue(sampleDeals[0]);
+
+    render(
+      <MemoryRouter>
+        <PipelinePage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('New Deal A')).toBeInTheDocument(),
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Add deal to Qualified' }),
+    );
+    expect(screen.getByLabelText('Stage')).toHaveValue('Qualified');
+    await user.type(screen.getByLabelText('Deal name'), 'Qualified Deal');
+    await user.click(screen.getByRole('button', { name: 'Create deal' }));
+    await waitFor(() => expect(createDeal).toHaveBeenCalledTimes(1));
   });
 });

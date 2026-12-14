@@ -9,7 +9,12 @@ export const DEAL_STAGES: DealStage[] = [
   'Lost',
 ];
 
-export const OPEN_STAGES: DealStage[] = ['New', 'Qualified', 'Proposal', 'Negotiation'];
+export const OPEN_STAGES: DealStage[] = [
+  'New',
+  'Qualified',
+  'Proposal',
+  'Negotiation',
+];
 
 export const STAGE_DEFAULT_PROBABILITIES: Record<DealStage, number> = {
   New: 10,
@@ -57,7 +62,9 @@ const usdExactFormatter = new Intl.NumberFormat('en-US', {
 
 export function formatCurrency(amount: number, showCents = false): string {
   const safe = Number.isFinite(amount) ? amount : 0;
-  return showCents ? usdExactFormatter.format(safe) : usdFormatter.format(Math.round(safe));
+  return showCents
+    ? usdExactFormatter.format(safe)
+    : usdFormatter.format(Math.round(safe));
 }
 
 export function formatCompactCurrency(amount: number): string {
@@ -98,7 +105,9 @@ export function formatCalendarDate(isoDate: string | null | undefined): string {
   });
 }
 
-export function formatTimestamp(isoDateTime: string | null | undefined): string {
+export function formatTimestamp(
+  isoDateTime: string | null | undefined,
+): string {
   if (!isoDateTime) return '—';
   const normalized = /Z|[+-]\d{2}:?\d{2}$/.test(isoDateTime)
     ? isoDateTime
@@ -120,7 +129,10 @@ export function getLocalTodayIso(now: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-export function isDateOverdue(isoDate: string | null | undefined, now: Date = new Date()): boolean {
+export function isDateOverdue(
+  isoDate: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
   if (!isoDate) return false;
   return isoDate.slice(0, 10) < getLocalTodayIso(now);
 }

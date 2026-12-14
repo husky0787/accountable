@@ -56,7 +56,9 @@ describe('ContactsPage', () => {
       </MemoryRouter>,
     );
 
-    await waitFor(() => expect(screen.getByText('Lead Person')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('Lead Person')).toBeInTheDocument(),
+    );
     expect(screen.getByText('Qualified Person')).toBeInTheDocument();
     expect(screen.getByText('Customer Person')).toBeInTheDocument();
 
@@ -68,5 +70,82 @@ describe('ContactsPage', () => {
     await user.click(screen.getByRole('button', { name: 'All' }));
     expect(screen.getByText('Lead Person')).toBeInTheDocument();
     expect(screen.getByText('Qualified Person')).toBeInTheDocument();
+  });
+
+  it('validates, creates, edits, and deletes contacts', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api.contacts, 'list').mockResolvedValue([
+      {
+        ...mockContacts[0],
+        deals_count: 1,
+        activities_count: 2,
+        sole_activities_count: 1,
+      },
+    ]);
+    vi.spyOn(api.organizations, 'list').mockResolvedValue([
+      {
+        id: 7,
+        name: 'Northwind',
+        website: null,
+        industry: null,
+        notes: null,
+        contacts_count: 1,
+        deals_count: 0,
+        created_at: '2026-01-01T00:00:00',
+        updated_at: '2026-01-01T00:00:00',
+      },
+    ]);
+    const createContact = vi
+      .spyOn(api.contacts, 'create')
+      .mockResolvedValue(mockContacts[0]);
+    const updateContact = vi
+      .spyOn(api.contacts, 'update')
+      .mockResolvedValue(mockContacts[0]);
+    const deleteContact = vi.spyOn(api.contacts, 'delete').mockResolvedValue({
+      deleted: true,
+      id: 1,
+      unlinked_deals: 1,
+      deleted_activities: 1,
+      unlinked_activities: 1,
+    });
+
+    render(
+      <MemoryRouter>
+        <ContactsPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('Lead Person')).toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'New contact' }));
+    await user.click(screen.getByRole('button', { name: 'Create contact' }));
+    expect(screen.getByText('Contact name is required.')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Full name'), 'New Lead');
+    await user.selectOptions(screen.getByLabelText('Status'), 'qualified');
+    await user.selectOptions(screen.getByLabelText('Organization'), '7');
+    await user.type(screen.getByLabelText('Job title'), 'Director');
+    await user.type(screen.getByLabelText('Phone'), '555-0101');
+    await user.type(screen.getByLabelText('Email'), 'new@example.com');
+    await user.click(screen.getByRole('button', { name: 'Create contact' }));
+    await waitFor(() => expect(createContact).toHaveBeenCalledTimes(1));
+
+    await user.click(screen.getByRole('button', { name: 'Edit Lead Person' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(updateContact).toHaveBeenCalledWith(1, expect.any(Object)),
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Delete Lead Person' }),
+    );
+    expect(screen.getByText(/1 linked deal will remain/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/1 contact-only activity will be permanently deleted/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete contact' }));
+    await waitFor(() => expect(deleteContact).toHaveBeenCalledWith(1));
   });
 });

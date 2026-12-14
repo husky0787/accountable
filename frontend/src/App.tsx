@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { api, type Contact, type DealPayload, type Organization } from './api';
 import { Layout } from './components/Layout';
@@ -18,26 +18,26 @@ export default function App() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const loadModalRefs = useCallback(async () => {
-    try {
-      const [orgs, contactList] = await Promise.all([
-        api.organizations.list(),
-        api.contacts.list(),
-      ]);
-      setOrganizations(orgs);
-      setContacts(contactList);
-    } catch {
-      // ignore background reference load errors until modal opens
-    }
-  }, []);
-
   useEffect(() => {
-    if (newDealOpen) {
-      void loadModalRefs();
-    }
-  }, [newDealOpen, loadModalRefs]);
+    if (!newDealOpen) return;
+    let cancelled = false;
+    Promise.all([api.organizations.list(), api.contacts.list()])
+      .then(([orgs, contactList]) => {
+        if (cancelled) return;
+        setOrganizations(orgs);
+        setContacts(contactList);
+      })
+      .catch(() => {
+        // ignore background reference load errors until modal opens
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [newDealOpen]);
 
-  async function handleCreateGlobalDeal(payload: DealPayload & { name: string }) {
+  async function handleCreateGlobalDeal(
+    payload: DealPayload & { name: string },
+  ) {
     await api.deals.create(payload);
     setRefreshKey((k) => k + 1);
   }
@@ -47,16 +47,31 @@ export default function App() {
       <Layout onNewDeal={() => setNewDealOpen(true)}>
         <Routes>
           <Route path="/" element={<DashboardPage refreshKey={refreshKey} />} />
-          <Route path="/organizations" element={<OrganizationsPage refreshKey={refreshKey} />} />
+          <Route
+            path="/organizations"
+            element={<OrganizationsPage refreshKey={refreshKey} />}
+          />
           <Route
             path="/organizations/:id"
             element={<OrganizationDetailPage refreshKey={refreshKey} />}
           />
           <Route path="/contacts" element={<ContactsPage />} />
-          <Route path="/contacts/:id" element={<ContactDetailPage refreshKey={refreshKey} />} />
-          <Route path="/deals" element={<DealsPage refreshKey={refreshKey} />} />
-          <Route path="/deals/:id" element={<DealDetailPage refreshKey={refreshKey} />} />
-          <Route path="/pipeline" element={<PipelinePage refreshKey={refreshKey} />} />
+          <Route
+            path="/contacts/:id"
+            element={<ContactDetailPage refreshKey={refreshKey} />}
+          />
+          <Route
+            path="/deals"
+            element={<DealsPage refreshKey={refreshKey} />}
+          />
+          <Route
+            path="/deals/:id"
+            element={<DealDetailPage refreshKey={refreshKey} />}
+          />
+          <Route
+            path="/pipeline"
+            element={<PipelinePage refreshKey={refreshKey} />}
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Layout>

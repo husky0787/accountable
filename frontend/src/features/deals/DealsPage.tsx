@@ -32,7 +32,6 @@ export function DealsPage({ refreshKey = 0 }: DealsPageProps) {
   const [deleting, setDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
-    setError(null);
     try {
       const [dealList, orgList, contactList] = await Promise.all([
         api.deals.list(),
@@ -42,6 +41,7 @@ export function DealsPage({ refreshKey = 0 }: DealsPageProps) {
       setDeals(dealList);
       setOrganizations(orgList);
       setContacts(contactList);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load deals.');
     } finally {
@@ -50,8 +50,30 @@ export function DealsPage({ refreshKey = 0 }: DealsPageProps) {
   }, []);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData, refreshKey]);
+    let cancelled = false;
+    Promise.all([
+      api.deals.list(),
+      api.organizations.list(),
+      api.contacts.list(),
+    ])
+      .then(([dealList, orgList, contactList]) => {
+        if (cancelled) return;
+        setDeals(dealList);
+        setOrganizations(orgList);
+        setContacts(contactList);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : 'Unable to load deals.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
 
   async function handleSave(payload: DealPayload & { name: string }) {
     if (editing) {
@@ -94,7 +116,10 @@ export function DealsPage({ refreshKey = 0 }: DealsPageProps) {
         header: 'Organization',
         cell: ({ row }) =>
           row.original.organization_id && row.original.organization_name ? (
-            <Link to={`/organizations/${row.original.organization_id}`} className="record-link">
+            <Link
+              to={`/organizations/${row.original.organization_id}`}
+              className="record-link"
+            >
               {row.original.organization_name}
             </Link>
           ) : (
@@ -106,7 +131,10 @@ export function DealsPage({ refreshKey = 0 }: DealsPageProps) {
         header: 'Main contact',
         cell: ({ row }) =>
           row.original.contact_id && row.original.contact_name ? (
-            <Link to={`/contacts/${row.original.contact_id}`} className="record-link">
+            <Link
+              to={`/contacts/${row.original.contact_id}`}
+              className="record-link"
+            >
               {row.original.contact_name}
             </Link>
           ) : (
@@ -121,19 +149,25 @@ export function DealsPage({ refreshKey = 0 }: DealsPageProps) {
       {
         accessorKey: 'value',
         header: 'Value',
-        cell: ({ row }) => <span className="mono">{formatCurrency(row.original.value)}</span>,
+        cell: ({ row }) => (
+          <span className="mono">{formatCurrency(row.original.value)}</span>
+        ),
       },
       {
         accessorKey: 'probability',
         header: 'Probability',
-        cell: ({ row }) => <span className="mono">{row.original.probability}%</span>,
+        cell: ({ row }) => (
+          <span className="mono">{row.original.probability}%</span>
+        ),
       },
       {
         accessorKey: 'close_date',
         header: 'Close date',
         cell: ({ row }) => (
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <span className="mono">{formatCalendarDate(row.original.close_date)}</span>
+            <span className="mono">
+              {formatCalendarDate(row.original.close_date)}
+            </span>
             {row.original.is_overdue && <OverdueBadge />}
           </div>
         ),

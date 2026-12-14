@@ -7,7 +7,9 @@ from fastapi.testclient import TestClient
 
 def test_contact_crud_status_filter_search_and_sort(client: TestClient) -> None:
     # Invalid status -> 422
-    bad = client.post("/api/contacts", json={"name": "Invalid Status", "status": "prospect"})
+    bad = client.post(
+        "/api/contacts", json={"name": "Invalid Status", "status": "prospect"}
+    )
     assert bad.status_code == 422
 
     org = client.post("/api/organizations", json={"name": "Harbor Tech"}).json()
@@ -41,13 +43,24 @@ def test_contact_crud_status_filter_search_and_sort(client: TestClient) -> None:
     ).json()
 
     assert len(client.get("/api/contacts", params={"status": "lead"}).json()) == 1
-    assert client.get("/api/contacts", params={"status": "qualified"}).json()[0]["id"] == c2["id"]
-    assert client.get("/api/contacts", params={"status": "customer"}).json()[0]["id"] == c3["id"]
+    assert (
+        client.get("/api/contacts", params={"status": "qualified"}).json()[0]["id"]
+        == c2["id"]
+    )
+    assert (
+        client.get("/api/contacts", params={"status": "customer"}).json()[0]["id"]
+        == c3["id"]
+    )
 
     # Combined search + status + sort
     combo = client.get(
         "/api/contacts",
-        params={"search": "Harbor", "status": "lead", "sort_by": "name", "sort_dir": "asc"},
+        params={
+            "search": "Harbor",
+            "status": "lead",
+            "sort_by": "name",
+            "sort_dir": "asc",
+        },
     ).json()
     assert [c["id"] for c in combo] == [c1["id"]]
 
@@ -64,7 +77,11 @@ def test_contact_detail_timeline_and_delete_cleanup(client: TestClient) -> None:
     org = client.post("/api/organizations", json={"name": "Cedar Corp"}).json()
     contact = client.post(
         "/api/contacts",
-        json={"name": "Liam Vance", "organization_id": org["id"], "status": "qualified"},
+        json={
+            "name": "Liam Vance",
+            "organization_id": org["id"],
+            "status": "qualified",
+        },
     ).json()
     deal = client.post(
         "/api/deals",

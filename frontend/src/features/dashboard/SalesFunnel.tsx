@@ -7,7 +7,10 @@ interface SalesFunnelProps {
   wonRevenueTotal: number;
 }
 
-const STAGE_STYLE: Record<FunnelStage['stage'], { fill: string; text: string }> = {
+const STAGE_STYLE: Record<
+  FunnelStage['stage'],
+  { fill: string; text: string }
+> = {
   New: { fill: '#06D6A0', text: '#073B4C' },
   Qualified: { fill: '#FFC145', text: '#073B4C' },
   Proposal: { fill: '#F78C6B', text: '#073B4C' },
@@ -16,11 +19,46 @@ const STAGE_STYLE: Record<FunnelStage['stage'], { fill: string; text: string }> 
 };
 
 const BAND_GEOMETRY = [
-  { topLeft: 168, topRight: 532, bottomLeft: 192, bottomRight: 508, lineLeftEnd: 178, lineRightStart: 522 },
-  { topLeft: 196, topRight: 504, bottomLeft: 220, bottomRight: 480, lineLeftEnd: 202, lineRightStart: 498 },
-  { topLeft: 224, topRight: 476, bottomLeft: 248, bottomRight: 452, lineLeftEnd: 226, lineRightStart: 474 },
-  { topLeft: 252, topRight: 448, bottomLeft: 276, bottomRight: 424, lineLeftEnd: 250, lineRightStart: 450 },
-  { topLeft: 280, topRight: 420, bottomLeft: 296, bottomRight: 404, lineLeftEnd: 274, lineRightStart: 426 },
+  {
+    topLeft: 168,
+    topRight: 532,
+    bottomLeft: 192,
+    bottomRight: 508,
+    lineLeftEnd: 178,
+    lineRightStart: 522,
+  },
+  {
+    topLeft: 196,
+    topRight: 504,
+    bottomLeft: 220,
+    bottomRight: 480,
+    lineLeftEnd: 202,
+    lineRightStart: 498,
+  },
+  {
+    topLeft: 224,
+    topRight: 476,
+    bottomLeft: 248,
+    bottomRight: 452,
+    lineLeftEnd: 226,
+    lineRightStart: 474,
+  },
+  {
+    topLeft: 252,
+    topRight: 448,
+    bottomLeft: 276,
+    bottomRight: 424,
+    lineLeftEnd: 250,
+    lineRightStart: 450,
+  },
+  {
+    topLeft: 280,
+    topRight: 420,
+    bottomLeft: 296,
+    bottomRight: 404,
+    lineLeftEnd: 274,
+    lineRightStart: 426,
+  },
 ];
 
 export function SalesFunnel({
@@ -56,7 +94,8 @@ export function SalesFunnel({
             style={{ display: 'block', overflow: 'visible' }}
           >
             {stages.map((item, idx) => {
-              const geom = BAND_GEOMETRY[idx] ?? BAND_GEOMETRY[BAND_GEOMETRY.length - 1];
+              const geom =
+                BAND_GEOMETRY[idx] ?? BAND_GEOMETRY[BAND_GEOMETRY.length - 1];
               const yTop = topPad + idx * (bandHeight + gap);
               const yBottom = yTop + bandHeight;
               const yMid = yTop + bandHeight / 2;
@@ -122,7 +161,9 @@ export function SalesFunnel({
                     fontFamily="JetBrains Mono, monospace"
                   >
                     <tspan>{formatCurrency(item.cumulative_value)}</tspan>
-                    {!isWon && <tspan>{` · ${Math.round(item.conversion_pct)}%`}</tspan>}
+                    {!isWon && (
+                      <tspan>{` · ${Math.round(item.conversion_pct)}%`}</tspan>
+                    )}
                   </text>
 
                   {/* Right label: Current in-stage value */}

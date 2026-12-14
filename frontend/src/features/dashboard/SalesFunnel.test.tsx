@@ -54,7 +54,11 @@ const stages: FunnelStage[] = [
 describe('SalesFunnel', () => {
   it('renders all 5 tapered progression trapezoids with formatted $ amounts', () => {
     render(
-      <SalesFunnel stages={stages} openPipelineValue={125000} wonRevenueTotal={25000} />,
+      <SalesFunnel
+        stages={stages}
+        openPipelineValue={125000}
+        wonRevenueTotal={25000}
+      />,
     );
 
     expect(screen.getByText('New')).toBeInTheDocument();
@@ -76,7 +80,13 @@ describe('SalesFunnel', () => {
       conversion_pct: 0,
     }));
 
-    render(<SalesFunnel stages={emptyStages} openPipelineValue={0} wonRevenueTotal={0} />);
+    render(
+      <SalesFunnel
+        stages={emptyStages}
+        openPipelineValue={0}
+        wonRevenueTotal={0}
+      />,
+    );
     expect(screen.getAllByText('$0').length).toBeGreaterThan(0);
   });
 });

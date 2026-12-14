@@ -40,7 +40,6 @@ export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
   const [deleting, setDeleting] = useState(false);
 
   const loadDeal = useCallback(async () => {
-    setError(null);
     try {
       const [detail, orgs, contactList] = await Promise.all([
         api.deals.get(dealId),
@@ -52,6 +51,7 @@ export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
       setQuickProb(String(detail.probability));
       setOrganizations(orgs);
       setContacts(contactList);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load deal.');
     } finally {
@@ -60,8 +60,32 @@ export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
   }, [dealId]);
 
   useEffect(() => {
-    void loadDeal();
-  }, [loadDeal, refreshKey]);
+    let cancelled = false;
+    Promise.all([
+      api.deals.get(dealId),
+      api.organizations.list(),
+      api.contacts.list(),
+    ])
+      .then(([detail, orgs, contactList]) => {
+        if (cancelled) return;
+        setDeal(detail);
+        setQuickValue(String(detail.value));
+        setQuickProb(String(detail.probability));
+        setOrganizations(orgs);
+        setContacts(contactList);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : 'Unable to load deal.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dealId, refreshKey]);
 
   async function handleSave(payload: DealPayload & { name: string }) {
     await api.deals.update(dealId, payload);
@@ -75,7 +99,9 @@ export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
       await api.deals.update(dealId, { stage: nextStage });
       await loadDeal();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to update deal stage.');
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to update deal stage.',
+      );
     }
   }
 
@@ -101,7 +127,9 @@ export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
       });
       await loadDeal();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to update deal figures.');
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to update deal figures.',
+      );
     } finally {
       setSavingQuick(false);
     }
@@ -114,7 +142,9 @@ export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
       await api.deals.delete(dealId);
       navigate('/deals');
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to delete deal.');
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to delete deal.',
+      );
       setDeleteOpen(false);
     } finally {
       setDeleting(false);
@@ -128,7 +158,10 @@ export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
     await loadDeal();
   }
 
-  async function handleUpdateActivity(activityId: number, payload: ActivityPayload) {
+  async function handleUpdateActivity(
+    activityId: number,
+    payload: ActivityPayload,
+  ) {
     await api.activities.update(activityId, payload);
     await loadDeal();
   }
@@ -162,21 +195,38 @@ export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
 
       <div className="section-header">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
+          >
             <h1 className="section-title">{deal.name}</h1>
             <StageBadge stage={deal.stage} />
             {deal.is_overdue && <OverdueBadge />}
           </div>
           <p className="section-subtitle">
-            {deal.organization ? deal.organization.name : 'No organization linked'}
+            {deal.organization
+              ? deal.organization.name
+              : 'No organization linked'}
           </p>
         </div>
         <div className="header-actions">
-          <button type="button" className="btn btn-secondary" onClick={() => setEditOpen(true)}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setEditOpen(true)}
+          >
             <Pencil size={15} />
             Edit
           </button>
-          <button type="button" className="btn btn-danger" onClick={() => setDeleteOpen(true)}>
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={() => setDeleteOpen(true)}
+          >
             <Trash2 size={15} />
             Delete
           </button>
@@ -194,7 +244,9 @@ export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
             <select
               id="quick-stage"
               value={deal.stage}
-              onChange={(e) => void handleQuickStageChange(e.target.value as DealStage)}
+              onChange={(e) =>
+                void handleQuickStageChange(e.target.value as DealStage)
+              }
             >
               {DEAL_STAGES.map((stage) => (
                 <option key={stage} value={stage}>
@@ -253,7 +305,9 @@ export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
           <div className="meta-list">
             <div className="meta-row">
               <span className="meta-label">Value</span>
-              <span className="meta-value mono">{formatCurrency(deal.value)}</span>
+              <span className="meta-value mono">
+                {formatCurrency(deal.value)}
+              </span>
             </div>
             <div className="meta-row">
               <span className="meta-label">Probability</span>
@@ -261,17 +315,24 @@ export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
             </div>
             <div className="meta-row">
               <span className="meta-label">Expected revenue</span>
-              <span className="meta-value mono">{formatCurrency(deal.expected_revenue)}</span>
+              <span className="meta-value mono">
+                {formatCurrency(deal.expected_revenue)}
+              </span>
             </div>
             <div className="meta-row">
               <span className="meta-label">Close date</span>
-              <span className="meta-value mono">{formatCalendarDate(deal.close_date)}</span>
+              <span className="meta-value mono">
+                {formatCalendarDate(deal.close_date)}
+              </span>
             </div>
             <div className="meta-row">
               <span className="meta-label">Organization</span>
               <span className="meta-value">
                 {deal.organization ? (
-                  <Link to={`/organizations/${deal.organization.id}`} className="record-link">
+                  <Link
+                    to={`/organizations/${deal.organization.id}`}
+                    className="record-link"
+                  >
                     {deal.organization.name}
                   </Link>
                 ) : (
@@ -283,7 +344,10 @@ export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
               <span className="meta-label">Main contact</span>
               <span className="meta-value">
                 {deal.contact ? (
-                  <Link to={`/contacts/${deal.contact.id}`} className="record-link">
+                  <Link
+                    to={`/contacts/${deal.contact.id}`}
+                    className="record-link"
+                  >
                     {deal.contact.name}
                   </Link>
                 ) : (
@@ -297,7 +361,9 @@ export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
         <section className="panel">
           <div className="panel-header">
             <h2 className="panel-title">Activity timeline</h2>
-            <span className="panel-meta mono">{deal.activities.length} entries</span>
+            <span className="panel-meta mono">
+              {deal.activities.length} entries
+            </span>
           </div>
           <Timeline
             activities={deal.activities}

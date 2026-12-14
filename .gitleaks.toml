@@ -1,0 +1,15 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow git-ignored .env and local dependency/build caches"
+paths = [
+  '''^\.env$''',
+  '''^\.venv/''',
+  '''(^|/)node_modules/''',
+  '''^\.pytest_cache/''',
+  '''^frontend/dist/''',
+  '''^frontend/coverage/''',
+  '''^test-results/''',
+  '''^playwright-report/''',
+]

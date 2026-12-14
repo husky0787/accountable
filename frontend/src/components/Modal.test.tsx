@@ -31,7 +31,9 @@ describe('ConfirmDeleteModal', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onConfirm).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Delete organization' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Delete organization' }),
+    );
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 });

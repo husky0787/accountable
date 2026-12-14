@@ -95,12 +95,18 @@ def list_contacts(
         .subquery()
     )
     act_subq = (
-        select(activities.c.contact_id, func.count(activities.c.id).label("activities_count"))
+        select(
+            activities.c.contact_id,
+            func.count(activities.c.id).label("activities_count"),
+        )
         .group_by(activities.c.contact_id)
         .subquery()
     )
     sole_act_subq = (
-        select(activities.c.contact_id, func.count(activities.c.id).label("sole_activities_count"))
+        select(
+            activities.c.contact_id,
+            func.count(activities.c.id).label("sole_activities_count"),
+        )
         .where(activities.c.deal_id.is_(None))
         .group_by(activities.c.contact_id)
         .subquery()
@@ -108,7 +114,9 @@ def list_contacts(
 
     org_name_col = organizations.c.name.label("organization_name")
     deals_count_col = func.coalesce(deals_subq.c.deals_count, 0).label("deals_count")
-    act_count_col = func.coalesce(act_subq.c.activities_count, 0).label("activities_count")
+    act_count_col = func.coalesce(act_subq.c.activities_count, 0).label(
+        "activities_count"
+    )
     sole_act_count_col = func.coalesce(sole_act_subq.c.sole_activities_count, 0).label(
         "sole_activities_count"
     )
@@ -116,7 +124,9 @@ def list_contacts(
     stmt = select(
         contacts, org_name_col, deals_count_col, act_count_col, sole_act_count_col
     ).select_from(
-        contacts.outerjoin(organizations, contacts.c.organization_id == organizations.c.id)
+        contacts.outerjoin(
+            organizations, contacts.c.organization_id == organizations.c.id
+        )
         .outerjoin(deals_subq, contacts.c.id == deals_subq.c.contact_id)
         .outerjoin(act_subq, contacts.c.id == act_subq.c.contact_id)
         .outerjoin(sole_act_subq, contacts.c.id == sole_act_subq.c.contact_id)
@@ -198,7 +208,11 @@ def create_contact(payload: ContactCreate, request: Request) -> dict:
             )
         )
         contact_id = int(res.inserted_primary_key[0])
-        row = conn.execute(select(contacts).where(contacts.c.id == contact_id)).mappings().one()
+        row = (
+            conn.execute(select(contacts).where(contacts.c.id == contact_id))
+            .mappings()
+            .one()
+        )
 
     return _serialize_contact(dict(row), organization_name=org_name)
 
@@ -220,7 +234,9 @@ def get_contact(contact_id: int, request: Request) -> dict:
         if row["organization_id"] is not None:
             org_row = (
                 conn.execute(
-                    select(organizations).where(organizations.c.id == row["organization_id"])
+                    select(organizations).where(
+                        organizations.c.id == row["organization_id"]
+                    )
                 )
                 .mappings()
                 .first()
@@ -237,7 +253,9 @@ def get_contact(contact_id: int, request: Request) -> dict:
             conn.execute(
                 select(deals, organizations.c.name.label("organization_name"))
                 .select_from(
-                    deals.outerjoin(organizations, deals.c.organization_id == organizations.c.id)
+                    deals.outerjoin(
+                        organizations, deals.c.organization_id == organizations.c.id
+                    )
                 )
                 .where(deals.c.contact_id == contact_id)
                 .order_by(desc(deals.c.value), asc(deals.c.name))
@@ -249,7 +267,9 @@ def get_contact(contact_id: int, request: Request) -> dict:
         timeline_rows = (
             conn.execute(
                 select(activities, deals.c.name.label("deal_name"))
-                .select_from(activities.outerjoin(deals, activities.c.deal_id == deals.c.id))
+                .select_from(
+                    activities.outerjoin(deals, activities.c.deal_id == deals.c.id)
+                )
                 .where(activities.c.contact_id == contact_id)
                 .order_by(desc(activities.c.occurred_at), desc(activities.c.id))
             )
@@ -278,7 +298,9 @@ def get_contact(contact_id: int, request: Request) -> dict:
             "stage": d["stage"],
             "value": float(d["value"]),
             "probability": int(d["probability"]),
-            "expected_revenue": round(float(d["value"]) * int(d["probability"]) / 100.0, 2),
+            "expected_revenue": round(
+                float(d["value"]) * int(d["probability"]) / 100.0, 2
+            ),
             "close_date": d["close_date"].isoformat() if d["close_date"] else None,
             "is_overdue": bool(
                 d["stage"] in OPEN_STAGES
@@ -322,27 +344,43 @@ def update_contact(contact_id: int, payload: ContactUpdate, request: Request) ->
         if "phone" in fields:
             values["phone"] = payload.phone.strip() if payload.phone else None
         if "job_title" in fields:
-            values["job_title"] = payload.job_title.strip() if payload.job_title else None
+            values["job_title"] = (
+                payload.job_title.strip() if payload.job_title else None
+            )
         if "organization_id" in fields:
             if payload.organization_id is not None:
                 org_exists = conn.execute(
-                    select(organizations.c.id).where(organizations.c.id == payload.organization_id)
+                    select(organizations.c.id).where(
+                        organizations.c.id == payload.organization_id
+                    )
                 ).first()
                 if org_exists is None:
-                    raise HTTPException(status_code=404, detail="Organization not found")
+                    raise HTTPException(
+                        status_code=404, detail="Organization not found"
+                    )
             values["organization_id"] = payload.organization_id
         if "status" in fields and payload.status is not None:
             values["status"] = payload.status
 
-        conn.execute(update(contacts).where(contacts.c.id == contact_id).values(**values))
-        row = conn.execute(select(contacts).where(contacts.c.id == contact_id)).mappings().one()
+        conn.execute(
+            update(contacts).where(contacts.c.id == contact_id).values(**values)
+        )
+        row = (
+            conn.execute(select(contacts).where(contacts.c.id == contact_id))
+            .mappings()
+            .one()
+        )
         org_name = None
         if row["organization_id"] is not None:
             org_name = conn.execute(
-                select(organizations.c.name).where(organizations.c.id == row["organization_id"])
+                select(organizations.c.name).where(
+                    organizations.c.id == row["organization_id"]
+                )
             ).scalar_one_or_none()
         d_count = conn.execute(
-            select(func.count()).select_from(deals).where(deals.c.contact_id == contact_id)
+            select(func.count())
+            .select_from(deals)
+            .where(deals.c.contact_id == contact_id)
         ).scalar_one()
         a_count = conn.execute(
             select(func.count())
@@ -352,7 +390,12 @@ def update_contact(contact_id: int, payload: ContactUpdate, request: Request) ->
         sole_a_count = conn.execute(
             select(func.count())
             .select_from(activities)
-            .where(and_(activities.c.contact_id == contact_id, activities.c.deal_id.is_(None)))
+            .where(
+                and_(
+                    activities.c.contact_id == contact_id,
+                    activities.c.deal_id.is_(None),
+                )
+            )
         ).scalar_one()
 
     return _serialize_contact(
@@ -368,21 +411,33 @@ def update_contact(contact_id: int, payload: ContactUpdate, request: Request) ->
 def delete_contact(contact_id: int, request: Request) -> dict:
     engine = request.app.state.engine
     with engine.begin() as conn:
-        existing = conn.execute(select(contacts.c.id).where(contacts.c.id == contact_id)).first()
+        existing = conn.execute(
+            select(contacts.c.id).where(contacts.c.id == contact_id)
+        ).first()
         if existing is None:
             raise HTTPException(status_code=404, detail="Contact not found")
 
         unlinked_deals = conn.execute(
-            update(deals).where(deals.c.contact_id == contact_id).values(contact_id=None)
+            update(deals)
+            .where(deals.c.contact_id == contact_id)
+            .values(contact_id=None)
         ).rowcount
         deleted_activities = conn.execute(
             delete(activities).where(
-                and_(activities.c.contact_id == contact_id, activities.c.deal_id.is_(None))
+                and_(
+                    activities.c.contact_id == contact_id,
+                    activities.c.deal_id.is_(None),
+                )
             )
         ).rowcount
         unlinked_activities = conn.execute(
             update(activities)
-            .where(and_(activities.c.contact_id == contact_id, activities.c.deal_id.is_not(None)))
+            .where(
+                and_(
+                    activities.c.contact_id == contact_id,
+                    activities.c.deal_id.is_not(None),
+                )
+            )
             .values(contact_id=None)
         ).rowcount
         conn.execute(delete(contacts).where(contacts.c.id == contact_id))

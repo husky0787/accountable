@@ -9,7 +9,11 @@ import {
   type ContactPayload,
   type Organization,
 } from '../../api';
-import { ContactStatusBadge, OverdueBadge, StageBadge } from '../../components/Badges';
+import {
+  ContactStatusBadge,
+  OverdueBadge,
+  StageBadge,
+} from '../../components/Badges';
 import { ConfirmDeleteModal } from '../../components/Modal';
 import { Timeline } from '../../components/Timeline';
 import { formatCalendarDate, formatCurrency } from '../../format';
@@ -17,6 +21,99 @@ import { ContactModal } from './ContactModal';
 
 interface ContactDetailPageProps {
   refreshKey?: number;
+}
+
+function buildContactDeleteImpacts(contact: ContactDetail): string[] {
+  const sharedCount = Math.max(
+    0,
+    contact.activities.length - contact.sole_activities_count,
+  );
+  return [
+    `${contact.deals.length} linked deal${contact.deals.length === 1 ? '' : 's'} will remain unlinked.`,
+    `${contact.sole_activities_count} contact-only activit${contact.sole_activities_count === 1 ? 'y' : 'ies'} will be deleted.`,
+    `${sharedCount} shared activit${sharedCount === 1 ? 'y' : 'ies'} will remain on their deal (unlinked from this contact).`,
+  ];
+}
+
+function ContactDetailsCard({ contact }: { contact: ContactDetail }) {
+  return (
+    <section className="panel">
+      <h2 className="panel-title">Contact details</h2>
+      <div className="meta-list">
+        <div className="meta-row">
+          <span className="meta-label">Organization</span>
+          <span className="meta-value">
+            {contact.organization ? (
+              <Link
+                to={`/organizations/${contact.organization.id}`}
+                className="record-link"
+              >
+                {contact.organization.name}
+              </Link>
+            ) : (
+              '—'
+            )}
+          </span>
+        </div>
+        <div className="meta-row">
+          <span className="meta-label">Email</span>
+          <span className="meta-value">{contact.email ?? '—'}</span>
+        </div>
+        <div className="meta-row">
+          <span className="meta-label">Phone</span>
+          <span className="meta-value mono">{contact.phone ?? '—'}</span>
+        </div>
+        <div className="meta-row">
+          <span className="meta-label">Job title</span>
+          <span className="meta-value">{contact.job_title ?? '—'}</span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ContactLinkedDealsCard({ deals }: { deals: ContactDetail['deals'] }) {
+  return (
+    <section className="panel">
+      <div className="panel-header">
+        <h2 className="panel-title">Linked deals</h2>
+        <span className="panel-meta mono">{deals.length}</span>
+      </div>
+      {deals.length === 0 ? (
+        <p style={{ color: 'var(--ink-muted)' }}>
+          No deals linked to this contact.
+        </p>
+      ) : (
+        <div className="timeline-list">
+          {deals.map((deal) => (
+            <div key={deal.id} className="panel-soft">
+              <div className="timeline-top">
+                <Link to={`/deals/${deal.id}`} className="record-link">
+                  {deal.name}
+                </Link>
+                <StageBadge stage={deal.stage} />
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  marginTop: 6,
+                  fontSize: 13,
+                  color: 'var(--ink-muted)',
+                }}
+              >
+                <span className="mono">{formatCurrency(deal.value)}</span>
+                <span className="mono">
+                  {formatCalendarDate(deal.close_date)}{' '}
+                  {deal.is_overdue && <OverdueBadge />}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
 }
 
 export function ContactDetailPage({ refreshKey = 0 }: ContactDetailPageProps) {
@@ -34,7 +131,6 @@ export function ContactDetailPage({ refreshKey = 0 }: ContactDetailPageProps) {
   const [deleting, setDeleting] = useState(false);
 
   const loadContact = useCallback(async () => {
-    setError(null);
     try {
       const [detail, orgs] = await Promise.all([
         api.contacts.get(contactId),
@@ -42,6 +138,7 @@ export function ContactDetailPage({ refreshKey = 0 }: ContactDetailPageProps) {
       ]);
       setContact(detail);
       setOrganizations(orgs);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load contact.');
     } finally {
@@ -50,8 +147,27 @@ export function ContactDetailPage({ refreshKey = 0 }: ContactDetailPageProps) {
   }, [contactId]);
 
   useEffect(() => {
-    void loadContact();
-  }, [loadContact, refreshKey]);
+    let cancelled = false;
+    Promise.all([api.contacts.get(contactId), api.organizations.list()])
+      .then(([detail, orgs]) => {
+        if (cancelled) return;
+        setContact(detail);
+        setOrganizations(orgs);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(
+          err instanceof Error ? err.message : 'Unable to load contact.',
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [contactId, refreshKey]);
 
   async function handleSave(payload: ContactPayload) {
     await api.contacts.update(contactId, payload);
@@ -65,7 +181,9 @@ export function ContactDetailPage({ refreshKey = 0 }: ContactDetailPageProps) {
       await api.contacts.delete(contactId);
       navigate('/contacts');
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to delete contact.');
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to delete contact.',
+      );
       setDeleteOpen(false);
     } finally {
       setDeleting(false);
@@ -79,7 +197,10 @@ export function ContactDetailPage({ refreshKey = 0 }: ContactDetailPageProps) {
     await loadContact();
   }
 
-  async function handleUpdateActivity(activityId: number, payload: ActivityPayload) {
+  async function handleUpdateActivity(
+    activityId: number,
+    payload: ActivityPayload,
+  ) {
     await api.activities.update(activityId, payload);
     await loadContact();
   }
@@ -123,11 +244,19 @@ export function ContactDetailPage({ refreshKey = 0 }: ContactDetailPageProps) {
           </p>
         </div>
         <div className="header-actions">
-          <button type="button" className="btn btn-secondary" onClick={() => setEditOpen(true)}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setEditOpen(true)}
+          >
             <Pencil size={15} />
             Edit
           </button>
-          <button type="button" className="btn btn-danger" onClick={() => setDeleteOpen(true)}>
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={() => setDeleteOpen(true)}
+          >
             <Trash2 size={15} />
             Delete
           </button>
@@ -138,79 +267,16 @@ export function ContactDetailPage({ refreshKey = 0 }: ContactDetailPageProps) {
 
       <div className="detail-grid">
         <div className="detail-stack">
-          <section className="panel">
-            <h2 className="panel-title">Contact details</h2>
-            <div className="meta-list">
-              <div className="meta-row">
-                <span className="meta-label">Organization</span>
-                <span className="meta-value">
-                  {contact.organization ? (
-                    <Link to={`/organizations/${contact.organization.id}`} className="record-link">
-                      {contact.organization.name}
-                    </Link>
-                  ) : (
-                    '—'
-                  )}
-                </span>
-              </div>
-              <div className="meta-row">
-                <span className="meta-label">Email</span>
-                <span className="meta-value">{contact.email ?? '—'}</span>
-              </div>
-              <div className="meta-row">
-                <span className="meta-label">Phone</span>
-                <span className="meta-value mono">{contact.phone ?? '—'}</span>
-              </div>
-              <div className="meta-row">
-                <span className="meta-label">Job title</span>
-                <span className="meta-value">{contact.job_title ?? '—'}</span>
-              </div>
-            </div>
-          </section>
-
-          <section className="panel">
-            <div className="panel-header">
-              <h2 className="panel-title">Linked deals</h2>
-              <span className="panel-meta mono">{contact.deals.length}</span>
-            </div>
-            {contact.deals.length === 0 ? (
-              <p style={{ color: 'var(--ink-muted)' }}>No deals linked to this contact.</p>
-            ) : (
-              <div className="timeline-list">
-                {contact.deals.map((deal) => (
-                  <div key={deal.id} className="panel-soft">
-                    <div className="timeline-top">
-                      <Link to={`/deals/${deal.id}`} className="record-link">
-                        {deal.name}
-                      </Link>
-                      <StageBadge stage={deal.stage} />
-                    </div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        marginTop: 6,
-                        fontSize: 13,
-                        color: 'var(--ink-muted)',
-                      }}
-                    >
-                      <span className="mono">{formatCurrency(deal.value)}</span>
-                      <span className="mono">
-                        {formatCalendarDate(deal.close_date)}{' '}
-                        {deal.is_overdue && <OverdueBadge />}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+          <ContactDetailsCard contact={contact} />
+          <ContactLinkedDealsCard deals={contact.deals} />
         </div>
 
         <section className="panel">
           <div className="panel-header">
             <h2 className="panel-title">Activity timeline</h2>
-            <span className="panel-meta mono">{contact.activities.length} entries</span>
+            <span className="panel-meta mono">
+              {contact.activities.length} entries
+            </span>
           </div>
           <Timeline
             activities={contact.activities}
@@ -234,11 +300,7 @@ export function ContactDetailPage({ refreshKey = 0 }: ContactDetailPageProps) {
         open={deleteOpen}
         title={`Delete ${contact.name}`}
         description="Are you sure you want to remove this contact?"
-        impacts={[
-          `${contact.deals.length} linked deal${contact.deals.length === 1 ? '' : 's'} will remain unlinked.`,
-          `${contact.sole_activities_count} contact-only activit${contact.sole_activities_count === 1 ? 'y' : 'ies'} will be deleted.`,
-          `${Math.max(0, contact.activities.length - contact.sole_activities_count)} shared activit${Math.max(0, contact.activities.length - contact.sole_activities_count) === 1 ? 'y' : 'ies'} will remain on their deal (unlinked from this contact).`,
-        ]}
+        impacts={buildContactDeleteImpacts(contact)}
         confirmLabel="Delete contact"
         busy={deleting}
         onCancel={() => setDeleteOpen(false)}

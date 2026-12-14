@@ -24,7 +24,9 @@ const STATUS_FILTERS: Array<{ value: 'all' | ContactStatus; label: string }> = [
 export function ContactsPage() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
-  const [statusFilter, setStatusFilter] = useState<'all' | ContactStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | ContactStatus>(
+    'all',
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,7 +36,6 @@ export function ContactsPage() {
   const [deleting, setDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
-    setError(null);
     try {
       const [contactList, orgList] = await Promise.all([
         api.contacts.list(),
@@ -42,6 +43,7 @@ export function ContactsPage() {
       ]);
       setContacts(contactList);
       setOrganizations(orgList);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load contacts.');
     } finally {
@@ -50,8 +52,27 @@ export function ContactsPage() {
   }, []);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    let cancelled = false;
+    Promise.all([api.contacts.list(), api.organizations.list()])
+      .then(([contactList, orgList]) => {
+        if (cancelled) return;
+        setContacts(contactList);
+        setOrganizations(orgList);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(
+          err instanceof Error ? err.message : 'Unable to load contacts.',
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const filteredContacts = useMemo(() => {
     if (statusFilter === 'all') return contacts;
@@ -76,7 +97,9 @@ export function ContactsPage() {
       setDeleteTarget(null);
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to delete contact.');
+      setError(
+        err instanceof Error ? err.message : 'Unable to delete contact.',
+      );
       setDeleteTarget(null);
     } finally {
       setDeleting(false);
@@ -109,7 +132,10 @@ export function ContactsPage() {
         header: 'Organization',
         cell: ({ row }) =>
           row.original.organization_id && row.original.organization_name ? (
-            <Link to={`/organizations/${row.original.organization_id}`} className="record-link">
+            <Link
+              to={`/organizations/${row.original.organization_id}`}
+              className="record-link"
+            >
               {row.original.organization_name}
             </Link>
           ) : (
@@ -124,7 +150,9 @@ export function ContactsPage() {
       {
         accessorKey: 'phone',
         header: 'Phone',
-        cell: ({ row }) => <span className="mono">{row.original.phone ?? '—'}</span>,
+        cell: ({ row }) => (
+          <span className="mono">{row.original.phone ?? '—'}</span>
+        ),
       },
       {
         id: 'actions',
@@ -222,7 +250,11 @@ export function ContactsPage() {
             searchPlaceholder="Search contacts..."
             initialSorting={[{ id: 'name', desc: false }]}
             toolbarExtra={
-              <div className="filter-pills" role="group" aria-label="Filter contacts by status">
+              <div
+                className="filter-pills"
+                role="group"
+                aria-label="Filter contacts by status"
+              >
                 {STATUS_FILTERS.map((filter) => (
                   <button
                     key={filter.value}

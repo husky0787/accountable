@@ -62,7 +62,8 @@ export function applyDealMove(
     ...moving,
     stage: targetStage,
     probability: nextProbability,
-    expected_revenue: Math.round((moving.value * nextProbability) / 100 * 100) / 100,
+    expected_revenue:
+      Math.round(((moving.value * nextProbability) / 100) * 100) / 100,
     is_overdue: isDealOverdueLocal(targetStage, moving.close_date),
   };
 
@@ -97,7 +98,10 @@ export function applyDealMove(
   return result;
 }
 
-const STAGE_PILL_STYLE: Record<DealStage, { background: string; color: string }> = {
+const STAGE_PILL_STYLE: Record<
+  DealStage,
+  { background: string; color: string }
+> = {
   New: { background: 'var(--sea-green)', color: 'var(--ink)' },
   Qualified: { background: 'var(--marigold)', color: 'var(--ink)' },
   Proposal: { background: 'var(--coral)', color: 'var(--ink)' },
@@ -117,7 +121,13 @@ function formatShortCardDate(isoDate: string | null | undefined): string {
   return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
 }
 
-function DealCardContent({ deal, isOverlay = false }: { deal: Deal; isOverlay?: boolean }) {
+function DealCardContent({
+  deal,
+  isOverlay = false,
+}: {
+  deal: Deal;
+  isOverlay?: boolean;
+}) {
   const isClosed = deal.stage === 'Won' || deal.stage === 'Lost';
   const shortDate = formatShortCardDate(deal.close_date);
   const dateLabel = !deal.close_date
@@ -137,9 +147,13 @@ function DealCardContent({ deal, isOverlay = false }: { deal: Deal; isOverlay?: 
           </Link>
         )}
       </div>
-      <div className="deal-card-org">{deal.organization_name ?? 'No organization'}</div>
+      <div className="deal-card-org">
+        {deal.organization_name ?? 'No organization'}
+      </div>
       <div className="deal-card-metrics">
-        <span className="deal-card-value mono">{formatCurrency(deal.value)}</span>
+        <span className="deal-card-value mono">
+          {formatCurrency(deal.value)}
+        </span>
         {deal.stage === 'Won' ? (
           <span className="deal-prob deal-prob-won mono">Won</span>
         ) : (
@@ -155,7 +169,14 @@ function DealCardContent({ deal, isOverlay = false }: { deal: Deal; isOverlay?: 
 }
 
 function SortableDealCard({ deal }: { deal: Deal }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
     id: `deal-${deal.id}`,
     data: { type: 'deal', deal },
   });
@@ -195,7 +216,10 @@ function PipelineColumn({
   });
 
   const totalValue = deals.reduce((sum, d) => sum + d.value, 0);
-  const expectedRevenue = deals.reduce((sum, d) => sum + (d.value * d.probability) / 100, 0);
+  const expectedRevenue = deals.reduce(
+    (sum, d) => sum + (d.value * d.probability) / 100,
+    0,
+  );
 
   return (
     <section
@@ -248,6 +272,56 @@ function PipelineColumn({
   );
 }
 
+function resolveDropTarget(
+  event: DragEndEvent,
+  draggedDeal: Deal,
+  deals: Deal[],
+  dealsByStage: Record<DealStage, Deal[]>,
+): { targetStage: DealStage; targetPosition: number } | null {
+  const { active, over } = event;
+  if (!over) return null;
+
+  const activeIdStr = String(active.id);
+  const overIdStr = String(over.id);
+  if (activeIdStr === overIdStr) return null;
+
+  if (overIdStr.startsWith('col-')) {
+    const targetStage = overIdStr.replace('col-', '') as DealStage;
+    const colDeals = dealsByStage[targetStage].filter(
+      (d) => d.id !== draggedDeal.id,
+    );
+    return { targetStage, targetPosition: colDeals.length };
+  }
+
+  if (!overIdStr.startsWith('deal-')) return null;
+
+  const overDealId = Number(overIdStr.replace('deal-', ''));
+  const overDeal = deals.find((d) => d.id === overDealId);
+  if (!overDeal) return null;
+
+  const targetStage = overDeal.stage;
+  const colDeals = dealsByStage[targetStage];
+  const overIndex = colDeals.findIndex((d) => d.id === overDealId);
+  if (overIndex < 0) {
+    return { targetStage, targetPosition: colDeals.length };
+  }
+
+  if (overDeal.stage === draggedDeal.stage) {
+    return { targetStage, targetPosition: overIndex };
+  }
+
+  const activeRect = active.rect.current.translated;
+  const activeCenterY = activeRect
+    ? activeRect.top + activeRect.height / 2
+    : null;
+  const overMidY = over.rect.top + over.rect.height / 2;
+  const placeAfter = activeCenterY !== null && activeCenterY > overMidY;
+  return {
+    targetStage,
+    targetPosition: placeAfter ? overIndex + 1 : overIndex,
+  };
+}
+
 export function PipelinePage({ refreshKey = 0 }: PipelinePageProps) {
   const [deals, setDeals] = useState<Deal[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
@@ -269,7 +343,6 @@ export function PipelinePage({ refreshKey = 0 }: PipelinePageProps) {
   );
 
   const loadData = useCallback(async () => {
-    setError(null);
     try {
       const [dealList, orgList, contactList] = await Promise.all([
         api.deals.list(),
@@ -279,6 +352,7 @@ export function PipelinePage({ refreshKey = 0 }: PipelinePageProps) {
       setDeals(dealList);
       setOrganizations(orgList);
       setContacts(contactList);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load pipeline.');
     } finally {
@@ -287,8 +361,32 @@ export function PipelinePage({ refreshKey = 0 }: PipelinePageProps) {
   }, []);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData, refreshKey]);
+    let cancelled = false;
+    Promise.all([
+      api.deals.list(),
+      api.organizations.list(),
+      api.contacts.list(),
+    ])
+      .then(([dealList, orgList, contactList]) => {
+        if (cancelled) return;
+        setDeals(dealList);
+        setOrganizations(orgList);
+        setContacts(contactList);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(
+          err instanceof Error ? err.message : 'Unable to load pipeline.',
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
 
   const dealsByStage = useMemo(() => {
     const grouped: Record<DealStage, Deal[]> = {
@@ -311,7 +409,10 @@ export function PipelinePage({ refreshKey = 0 }: PipelinePageProps) {
   const boardSummary = useMemo(() => {
     const openDeals = deals.filter((d) => OPEN_STAGES.includes(d.stage));
     const openValue = openDeals.reduce((sum, d) => sum + d.value, 0);
-    const expectedRevenue = openDeals.reduce((sum, d) => sum + (d.value * d.probability) / 100, 0);
+    const expectedRevenue = openDeals.reduce(
+      (sum, d) => sum + (d.value * d.probability) / 100,
+      0,
+    );
     return {
       openCount: openDeals.length,
       openValue,
@@ -320,7 +421,10 @@ export function PipelinePage({ refreshKey = 0 }: PipelinePageProps) {
   }, [deals]);
 
   const activeDeal = useMemo(
-    () => (activeDealId !== null ? deals.find((d) => d.id === activeDealId) ?? null : null),
+    () =>
+      activeDealId !== null
+        ? (deals.find((d) => d.id === activeDealId) ?? null)
+        : null,
     [activeDealId, deals],
   );
 
@@ -333,60 +437,36 @@ export function PipelinePage({ refreshKey = 0 }: PipelinePageProps) {
 
   async function handleDragEnd(event: DragEndEvent) {
     setActiveDealId(null);
-    const { active, over } = event;
-    if (!over) return;
-
-    const activeIdStr = String(active.id);
-    const overIdStr = String(over.id);
-    if (activeIdStr === overIdStr) return;
+    const activeIdStr = String(event.active.id);
     if (!activeIdStr.startsWith('deal-')) return;
 
     const draggedDealId = Number(activeIdStr.replace('deal-', ''));
     const draggedDeal = deals.find((d) => d.id === draggedDealId);
     if (!draggedDeal) return;
 
-    let targetStage: DealStage;
-    let targetPosition: number;
+    const target = resolveDropTarget(event, draggedDeal, deals, dealsByStage);
+    if (!target) return;
+    const { targetStage, targetPosition } = target;
 
-    if (overIdStr.startsWith('col-')) {
-      targetStage = overIdStr.replace('col-', '') as DealStage;
-      const colDeals = dealsByStage[targetStage].filter((d) => d.id !== draggedDealId);
-      targetPosition = colDeals.length;
-    } else if (overIdStr.startsWith('deal-')) {
-      const overDealId = Number(overIdStr.replace('deal-', ''));
-      const overDeal = deals.find((d) => d.id === overDealId);
-      if (!overDeal) return;
-      targetStage = overDeal.stage;
-      const colDeals = dealsByStage[targetStage];
-      const overIndex = colDeals.findIndex((d) => d.id === overDealId);
-      if (overIndex < 0) {
-        targetPosition = colDeals.length;
-      } else if (overDeal.stage !== draggedDeal.stage) {
-        const activeRect = active.rect.current.translated;
-        const activeCenterY = activeRect
-          ? activeRect.top + activeRect.height / 2
-          : null;
-        const overMidY = over.rect.top + over.rect.height / 2;
-        const placeAfter = activeCenterY !== null && activeCenterY > overMidY;
-        targetPosition = placeAfter ? overIndex + 1 : overIndex;
-      } else {
-        targetPosition = overIndex;
-      }
-    } else {
-      return;
-    }
-
-    if (draggedDeal.stage === targetStage && draggedDeal.position === targetPosition) {
+    if (
+      draggedDeal.stage === targetStage &&
+      draggedDeal.position === targetPosition
+    ) {
       return;
     }
 
     // Optimistic update for instant total/expected revenue recalculation
     const previousDeals = deals;
     setError(null);
-    setDeals((prev) => applyDealMove(prev, draggedDealId, targetStage, targetPosition));
+    setDeals((prev) =>
+      applyDealMove(prev, draggedDealId, targetStage, targetPosition),
+    );
 
     try {
-      await api.deals.move(draggedDealId, { stage: targetStage, position: targetPosition });
+      await api.deals.move(draggedDealId, {
+        stage: targetStage,
+        position: targetPosition,
+      });
       const refreshed = await api.deals.list();
       setDeals(refreshed);
     } catch (err) {

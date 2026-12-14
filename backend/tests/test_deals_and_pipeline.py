@@ -60,7 +60,7 @@ def test_deal_defaults_overdue_and_probability_rules(client: TestClient) -> None
     assert custom["probability"] == 60
     assert custom["is_overdue"] is False
 
-    # Changing stage via PUT updates probability to new stage default and logs stage_change
+    # Changing stage via PUT updates probability to default and logs stage_change
     moved = client.put(f"/api/deals/{d1['id']}", json={"stage": "Proposal"}).json()
     assert moved["stage"] == "Proposal"
     assert moved["probability"] == 50
@@ -74,7 +74,8 @@ def test_deal_defaults_overdue_and_probability_rules(client: TestClient) -> None
     # Stage change also shows on contact's timeline
     contact_detail = client.get(f"/api/contacts/{contact['id']}").json()
     assert any(
-        a["type"] == "stage_change" and a["description"] == "Moved from Qualified to Proposal"
+        a["type"] == "stage_change"
+        and a["description"] == "Moved from Qualified to Proposal"
         for a in contact_detail["activities"]
     )
 
@@ -82,8 +83,12 @@ def test_deal_defaults_overdue_and_probability_rules(client: TestClient) -> None
 def test_pipeline_move_reordering_and_delete_cleanup(client: TestClient) -> None:
     contact = client.post("/api/contacts", json={"name": "Owen West"}).json()
 
-    a = client.post("/api/deals", json={"name": "A", "stage": "New", "value": 1000}).json()
-    b = client.post("/api/deals", json={"name": "B", "stage": "New", "value": 2000}).json()
+    a = client.post(
+        "/api/deals", json={"name": "A", "stage": "New", "value": 1000}
+    ).json()
+    b = client.post(
+        "/api/deals", json={"name": "B", "stage": "New", "value": 2000}
+    ).json()
     c = client.post(
         "/api/deals",
         json={"name": "C", "stage": "New", "value": 3000, "contact_id": contact["id"]},
@@ -127,7 +132,9 @@ def test_pipeline_move_reordering_and_delete_cleanup(client: TestClient) -> None
 
     deleted = client.delete(f"/api/deals/{c['id']}").json()
     assert deleted["deleted_activities"] == 1
-    assert deleted["unlinked_activities"] == 1  # The stage_change activity shared with contact
+    assert (
+        deleted["unlinked_activities"] == 1
+    )  # The stage_change activity shared with contact
 
     # Moving a future-dated open deal to Won sets actual close_date to today
     future_deal = client.post(

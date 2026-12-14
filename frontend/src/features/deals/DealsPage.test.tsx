@@ -1,0 +1,215 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api, type Deal, type DealDetail } from '../../api';
+import { DealDetailPage } from './DealDetailPage';
+import { DealsPage } from './DealsPage';
+
+const sampleDeals: Deal[] = [
+  {
+    id: 1,
+    name: 'Fleet Service',
+    organization_id: 2,
+    organization_name: 'Vanguard',
+    contact_id: 3,
+    contact_name: 'Rachel Alvarez',
+    stage: 'Proposal',
+    value: 54000,
+    probability: 50,
+    expected_revenue: 27000,
+    close_date: '2026-01-01',
+    is_overdue: true,
+    position: 0,
+    activities_count: 3,
+    sole_activities_count: 1,
+  },
+];
+
+const sampleDealDetail: DealDetail = {
+  ...sampleDeals[0],
+  sole_activities_count: 1,
+  organization: {
+    id: 2,
+    name: 'Vanguard',
+    industry: 'Field Services',
+    website: 'https://vanguard.example.com',
+  },
+  contact: {
+    id: 3,
+    name: 'Rachel Alvarez',
+    email: 'rachel@vanguard.example.com',
+    phone: '555-0199',
+    job_title: 'Director',
+    status: 'qualified',
+  },
+  activities: [
+    {
+      id: 11,
+      type: 'note',
+      description: 'Sent deck',
+      occurred_at: '2026-12-01T10:00:00',
+      contact_id: 3,
+      contact_name: 'Rachel Alvarez',
+      deal_id: 1,
+      deal_name: 'Fleet Service',
+      follow_up_date: null,
+      follow_up_done: false,
+      is_overdue: false,
+      created_at: '2026-12-01T10:00:00',
+      updated_at: '2026-12-01T10:00:00',
+    },
+  ],
+};
+
+describe('Deals views', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('lists, creates, edits, and deletes deals with activity impact counts', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api.deals, 'list').mockResolvedValue(sampleDeals);
+    vi.spyOn(api.organizations, 'list').mockResolvedValue([]);
+    vi.spyOn(api.contacts, 'list').mockResolvedValue([]);
+    const createDeal = vi
+      .spyOn(api.deals, 'create')
+      .mockResolvedValue(sampleDeals[0]);
+    const updateDeal = vi
+      .spyOn(api.deals, 'update')
+      .mockResolvedValue(sampleDeals[0]);
+    const deleteDeal = vi.spyOn(api.deals, 'delete').mockResolvedValue({
+      deleted: true,
+      id: 1,
+      deleted_activities: 1,
+      unlinked_activities: 2,
+    });
+
+    render(
+      <MemoryRouter>
+        <DealsPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('Fleet Service')).toBeInTheDocument(),
+    );
+    expect(screen.getByText('Overdue')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'New deal' }));
+    await user.type(screen.getByLabelText('Deal name'), 'New Deal');
+    await user.click(screen.getByRole('button', { name: 'Create deal' }));
+    await waitFor(() => expect(createDeal).toHaveBeenCalledTimes(1));
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit Fleet Service' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(updateDeal).toHaveBeenCalledWith(1, expect.any(Object)),
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Delete Fleet Service' }),
+    );
+    expect(
+      screen.getByText(/1 deal-only activity will be permanently deleted/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/2 shared activities will remain on their contact/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete deal' }));
+    await waitFor(() => expect(deleteDeal).toHaveBeenCalledWith(1));
+  });
+
+  it('supports quick stage and metric updates on DealDetailPage', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api.deals, 'get').mockResolvedValue(sampleDealDetail);
+    vi.spyOn(api.organizations, 'list').mockResolvedValue([]);
+    vi.spyOn(api.contacts, 'list').mockResolvedValue([]);
+    const updateDeal = vi
+      .spyOn(api.deals, 'update')
+      .mockResolvedValue(sampleDeals[0]);
+
+    render(
+      <MemoryRouter initialEntries={['/deals/1']}>
+        <Routes>
+          <Route path="/deals/:id" element={<DealDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Fleet Service' }),
+      ).toBeInTheDocument(),
+    );
+
+    await user.selectOptions(
+      screen.getByLabelText('Quick stage update'),
+      'Negotiation',
+    );
+    await waitFor(() =>
+      expect(updateDeal).toHaveBeenCalledWith(1, { stage: 'Negotiation' }),
+    );
+
+    await user.clear(screen.getByLabelText('Quick value ($)'));
+    await user.type(screen.getByLabelText('Quick value ($)'), '60000');
+    await user.clear(screen.getByLabelText('Quick prob (%)'));
+    await user.type(screen.getByLabelText('Quick prob (%)'), '80');
+    await user.click(screen.getByRole('button', { name: 'Update' }));
+
+    await waitFor(() =>
+      expect(updateDeal).toHaveBeenCalledWith(1, {
+        value: 60000,
+        probability: 80,
+      }),
+    );
+
+    const probInput = screen.getByLabelText('Quick prob (%)');
+    await user.clear(probInput);
+    await user.type(probInput, '150');
+    fireEvent.submit(probInput.closest('form')!);
+    expect(
+      screen.getByText('Probability must be between 0 and 100.'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(updateDeal).toHaveBeenCalledTimes(3));
+  });
+
+  it('deletes a deal from DealDetailPage and navigates to deals list', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api.deals, 'get').mockResolvedValue(sampleDealDetail);
+    vi.spyOn(api.organizations, 'list').mockResolvedValue([]);
+    vi.spyOn(api.contacts, 'list').mockResolvedValue([]);
+    const deleteDeal = vi.spyOn(api.deals, 'delete').mockResolvedValue({
+      deleted: true,
+      id: 1,
+      deleted_activities: 0,
+      unlinked_activities: 1,
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/deals/1']}>
+        <Routes>
+          <Route path="/deals/:id" element={<DealDetailPage />} />
+          <Route path="/deals" element={<div>Deals Home</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Fleet Service' }),
+      ).toBeInTheDocument(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete deal' }));
+    await waitFor(() => expect(deleteDeal).toHaveBeenCalledWith(1));
+    await waitFor(() =>
+      expect(screen.getByText('Deals Home')).toBeInTheDocument(),
+    );
+  });
+});

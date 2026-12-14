@@ -12,8 +12,14 @@ interface OrganizationsPageProps {
   refreshKey?: number;
 }
 
-const orgGlobalFilter: FilterFn<Organization> = (row, _columnId, filterValue) => {
-  const query = String(filterValue ?? '').trim().toLowerCase();
+const orgGlobalFilter: FilterFn<Organization> = (
+  row,
+  _columnId,
+  filterValue,
+) => {
+  const query = String(filterValue ?? '')
+    .trim()
+    .toLowerCase();
   if (!query) return true;
   const org = row.original;
   return [org.name, org.industry, org.website, org.notes]
@@ -32,20 +38,41 @@ export function OrganizationsPage({ refreshKey = 0 }: OrganizationsPageProps) {
   const [deleting, setDeleting] = useState(false);
 
   const loadOrganizations = useCallback(async () => {
-    setError(null);
     try {
       const data = await api.organizations.list();
       setOrganizations(data);
+      setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load organizations.');
+      setError(
+        err instanceof Error ? err.message : 'Unable to load organizations.',
+      );
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadOrganizations();
-  }, [loadOrganizations, refreshKey]);
+    let cancelled = false;
+    api.organizations
+      .list()
+      .then((data) => {
+        if (cancelled) return;
+        setOrganizations(data);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(
+          err instanceof Error ? err.message : 'Unable to load organizations.',
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
 
   async function handleSave(payload: OrganizationPayload) {
     if (editing) {
@@ -65,7 +92,9 @@ export function OrganizationsPage({ refreshKey = 0 }: OrganizationsPageProps) {
       setDeleteTarget(null);
       await loadOrganizations();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to delete organization.');
+      setError(
+        err instanceof Error ? err.message : 'Unable to delete organization.',
+      );
       setDeleteTarget(null);
     } finally {
       setDeleting(false);
@@ -78,7 +107,10 @@ export function OrganizationsPage({ refreshKey = 0 }: OrganizationsPageProps) {
         accessorKey: 'name',
         header: 'Name',
         cell: ({ row }) => (
-          <Link to={`/organizations/${row.original.id}`} className="record-link">
+          <Link
+            to={`/organizations/${row.original.id}`}
+            className="record-link"
+          >
             {row.original.name}
           </Link>
         ),
@@ -102,18 +134,22 @@ export function OrganizationsPage({ refreshKey = 0 }: OrganizationsPageProps) {
               {row.original.website!.replace(/^https?:\/\//, '')}
             </a>
           ) : (
-            row.original.website ?? '—'
+            (row.original.website ?? '—')
           ),
       },
       {
         accessorKey: 'contacts_count',
         header: 'Contacts',
-        cell: ({ row }) => <span className="mono">{row.original.contacts_count}</span>,
+        cell: ({ row }) => (
+          <span className="mono">{row.original.contacts_count}</span>
+        ),
       },
       {
         accessorKey: 'deals_count',
         header: 'Deals',
-        cell: ({ row }) => <span className="mono">{row.original.deals_count}</span>,
+        cell: ({ row }) => (
+          <span className="mono">{row.original.deals_count}</span>
+        ),
       },
       {
         id: 'actions',

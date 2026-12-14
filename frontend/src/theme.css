@@ -1,34 +1,34 @@
 :root {
-  --bg: #F0F4F5;
-  --surface: #FFFFFF;
-  --surface-soft: #F7FAFB;
-  --surface-hover: #F2F7F8;
-  --ink: #073B4C;
-  --ink-muted: #4C6E79;
-  --ink-subtle: #6E8C96;
+  --bg: #f0f4f5;
+  --surface: #ffffff;
+  --surface-soft: #f7fafb;
+  --surface-hover: #f2f7f8;
+  --ink: #073b4c;
+  --ink-muted: #4c6e79;
+  --ink-subtle: #6e8c96;
 
-  --sea-green: #06D6A0;
-  --sea-green-hover: #05C290;
-  --sea-green-text: #047A5B;
-  --sea-green-tint: #E6FBF5;
+  --sea-green: #06d6a0;
+  --sea-green-hover: #05c290;
+  --sea-green-text: #047a5b;
+  --sea-green-tint: #e6fbf5;
 
-  --marigold: #FFC145;
-  --marigold-text: #8F6000;
-  --marigold-tint: #FFF6E2;
+  --marigold: #ffc145;
+  --marigold-text: #8f6000;
+  --marigold-tint: #fff6e2;
 
-  --coral: #F78C6B;
-  --coral-text: #A84426;
-  --coral-tint: #FEF0EB;
+  --coral: #f78c6b;
+  --coral-text: #a84426;
+  --coral-tint: #fef0eb;
 
-  --cerulean: #118AB2;
-  --cerulean-tint: #E6F4F8;
+  --cerulean: #118ab2;
+  --cerulean-tint: #e6f4f8;
 
-  --raspberry: #EF476F;
-  --raspberry-hover: #DC3860;
-  --raspberry-tint: #FDECEF;
+  --raspberry: #ef476f;
+  --raspberry-hover: #dc3860;
+  --raspberry-tint: #fdecef;
 
-  --slate-stage: #6B8791;
-  --slate-tint: #ECF1F3;
+  --slate-stage: #6b8791;
+  --slate-tint: #ecf1f3;
 
   --radius-lg: 20px;
   --radius-md: 14px;
@@ -50,7 +50,11 @@
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: "Instrument Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family:
+    'Instrument Sans',
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -71,12 +75,12 @@ textarea {
 }
 
 .mono {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   font-variant-numeric: tabular-nums;
 }
 
 .serif-accent {
-  font-family: "Instrument Serif", Georgia, serif;
+  font-family: 'Instrument Serif', Georgia, serif;
   font-style: italic;
 }
 
@@ -123,7 +127,7 @@ textarea {
 }
 
 .brand-tagline {
-  font-family: "Instrument Serif", Georgia, serif;
+  font-family: 'Instrument Serif', Georgia, serif;
   font-style: italic;
   font-size: 16px;
   color: var(--ink-muted);
@@ -144,7 +148,9 @@ textarea {
   font-size: 14px;
   padding: 7px 16px;
   border-radius: var(--radius-pill);
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
 }
 
 .nav-link:hover {
@@ -240,7 +246,10 @@ textarea {
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 140ms ease, transform 100ms ease, opacity 140ms ease;
+  transition:
+    background-color 140ms ease,
+    transform 100ms ease,
+    opacity 140ms ease;
 }
 
 .btn:disabled {
@@ -263,12 +272,12 @@ textarea {
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #E2ECEE;
+  background: #e2ecee;
 }
 
 .btn-danger {
   background: var(--raspberry);
-  color: #FFFFFF;
+  color: #ffffff;
 }
 
 .btn-danger:hover:not(:disabled) {
@@ -285,7 +294,9 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
 .btn-ghost:hover:not(:disabled) {
@@ -362,12 +373,12 @@ textarea {
 
 .badge-raspberry-solid {
   background: var(--raspberry);
-  color: #FFFFFF;
+  color: #ffffff;
 }
 
 .badge-midnight {
   background: var(--ink);
-  color: #FFFFFF;
+  color: #ffffff;
 }
 
 .badge-slate {
@@ -439,7 +450,7 @@ textarea {
 
 .filter-pill.active {
   background: var(--ink);
-  color: #FFFFFF;
+  color: #ffffff;
   font-weight: 600;
 }
 
@@ -537,7 +548,7 @@ textarea {
 }
 
 .empty-state-quote {
-  font-family: "Instrument Serif", Georgia, serif;
+  font-family: 'Instrument Serif', Georgia, serif;
   font-style: italic;
   font-size: 20px;
   color: var(--ink);
@@ -556,7 +567,18 @@ textarea {
   z-index: 1000;
 }
 
+.modal-backdrop-dismiss {
+  position: fixed;
+  inset: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+}
+
 .modal-card {
+  position: relative;
+  z-index: 1;
   background: var(--surface);
   border-radius: var(--radius-lg);
   width: 100%;
@@ -997,7 +1019,7 @@ textarea {
 }
 
 .pipeline-column {
-  background: #E7EEF0;
+  background: #e7eef0;
   border-radius: var(--radius-lg);
   padding: 12px;
   display: flex;
@@ -1047,7 +1069,9 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
 .col-add:hover {
@@ -1084,7 +1108,9 @@ textarea {
   flex-direction: column;
   gap: 8px;
   cursor: grab;
-  transition: background-color 120ms ease, box-shadow 120ms ease;
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease;
 }
 
 .deal-card:hover {
@@ -1102,7 +1128,7 @@ textarea {
 }
 
 .deal-card.is-overdue {
-  background: #FFF9FA;
+  background: #fff9fa;
 }
 
 .deal-card-title {

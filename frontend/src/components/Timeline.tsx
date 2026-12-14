@@ -10,9 +10,219 @@ interface TimelineProps {
   activities: Activity[];
   contactId?: number | null;
   dealId?: number | null;
-  onCreate: (payload: ActivityPayload & { type: ActivityType; description: string }) => Promise<void>;
+  onCreate: (
+    payload: ActivityPayload & { type: ActivityType; description: string },
+  ) => Promise<void>;
   onUpdate: (id: number, payload: ActivityPayload) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
+}
+
+interface TimelineItemRowProps {
+  item: Activity;
+  contactId: number | null;
+  dealId: number | null;
+  isEditing: boolean;
+  editDesc: string;
+  editFollowUpDate: string;
+  onEditDescChange: (value: string) => void;
+  onEditFollowUpChange: (value: string) => void;
+  onStartEdit: (item: Activity) => void;
+  onCancelEdit: () => void;
+  onSaveEdit: (item: Activity) => void;
+  onRequestDelete: (item: Activity) => void;
+  onToggleFollowUp: (item: Activity) => void;
+}
+
+function TimelineEditForm({
+  editDesc,
+  editFollowUpDate,
+  onEditDescChange,
+  onEditFollowUpChange,
+  onCancelEdit,
+  onSave,
+}: {
+  editDesc: string;
+  editFollowUpDate: string;
+  onEditDescChange: (value: string) => void;
+  onEditFollowUpChange: (value: string) => void;
+  onCancelEdit: () => void;
+  onSave: () => void;
+}) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <textarea
+        rows={2}
+        value={editDesc}
+        onChange={(e) => onEditDescChange(e.target.value)}
+        aria-label="Edit activity description"
+        style={{
+          background: 'var(--surface)',
+          border: 'none',
+          borderRadius: 'var(--radius-sm)',
+          padding: '8px 10px',
+        }}
+      />
+      <div
+        className="activity-form-row"
+        style={{ justifyContent: 'space-between' }}
+      >
+        <input
+          type="date"
+          value={editFollowUpDate}
+          onChange={(e) => onEditFollowUpChange(e.target.value)}
+          aria-label="Edit follow-up date"
+          style={{
+            background: 'var(--surface)',
+            border: 'none',
+            borderRadius: 'var(--radius-sm)',
+            padding: '6px 10px',
+          }}
+        />
+        <div className="row-actions">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onCancelEdit}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={onSave}
+          >
+            <Check size={14} />
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TimelineFollowUpRow({
+  item,
+  onToggle,
+}: {
+  item: Activity;
+  onToggle: () => void;
+}) {
+  if (!item.follow_up_date) return null;
+  return (
+    <div className="timeline-followup">
+      <label
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 7,
+          cursor: 'pointer',
+        }}
+      >
+        <input
+          type="checkbox"
+          className="followup-checkbox"
+          checked={item.follow_up_done}
+          onChange={onToggle}
+        />
+        <span
+          style={{
+            textDecoration: item.follow_up_done ? 'line-through' : 'none',
+            color: 'var(--ink-muted)',
+          }}
+        >
+          Follow up {formatCalendarDate(item.follow_up_date)}
+        </span>
+      </label>
+      {item.is_overdue && !item.follow_up_done && <OverdueBadge />}
+      {item.follow_up_done && (
+        <span className="badge badge-sea-green">Done</span>
+      )}
+    </div>
+  );
+}
+
+function TimelineItemRow({
+  item,
+  contactId,
+  dealId,
+  isEditing,
+  editDesc,
+  editFollowUpDate,
+  onEditDescChange,
+  onEditFollowUpChange,
+  onStartEdit,
+  onCancelEdit,
+  onSaveEdit,
+  onRequestDelete,
+  onToggleFollowUp,
+}: TimelineItemRowProps) {
+  const showDealLink = Boolean(
+    item.deal_id && item.deal_name && dealId !== item.deal_id,
+  );
+  const showContactLink = Boolean(
+    item.contact_id && item.contact_name && contactId !== item.contact_id,
+  );
+
+  return (
+    <div
+      className={`timeline-item${item.type === 'stage_change' ? ' stage-change' : ''}`}
+    >
+      <div className="timeline-top">
+        <div className="timeline-meta">
+          <ActivityTypeBadge type={item.type} />
+          <span className="mono">{formatTimestamp(item.occurred_at)}</span>
+          {showDealLink && (
+            <Link to={`/deals/${item.deal_id}`} className="record-link">
+              {item.deal_name}
+            </Link>
+          )}
+          {showContactLink && (
+            <Link to={`/contacts/${item.contact_id}`} className="record-link">
+              {item.contact_name}
+            </Link>
+          )}
+        </div>
+        <div className="row-actions">
+          {!isEditing && item.type !== 'stage_change' && (
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              onClick={() => onStartEdit(item)}
+              aria-label="Edit activity"
+            >
+              <Pencil size={14} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn-ghost btn-sm"
+            onClick={() => onRequestDelete(item)}
+            aria-label="Delete activity"
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      </div>
+
+      {isEditing ? (
+        <TimelineEditForm
+          editDesc={editDesc}
+          editFollowUpDate={editFollowUpDate}
+          onEditDescChange={onEditDescChange}
+          onEditFollowUpChange={onEditFollowUpChange}
+          onCancelEdit={onCancelEdit}
+          onSave={() => onSaveEdit(item)}
+        />
+      ) : (
+        <p className="timeline-desc">{item.description}</p>
+      )}
+
+      <TimelineFollowUpRow
+        item={item}
+        onToggle={() => onToggleFollowUp(item)}
+      />
+    </div>
+  );
 }
 
 export function Timeline({
@@ -81,7 +291,9 @@ export function Timeline({
       });
       setEditingId(null);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to update activity.');
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to update activity.',
+      );
     }
   }
 
@@ -90,7 +302,9 @@ export function Timeline({
     try {
       await onUpdate(item.id, { follow_up_done: !item.follow_up_done });
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to update follow-up.');
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to update follow-up.',
+      );
     }
   }
 
@@ -102,7 +316,9 @@ export function Timeline({
       await onDelete(deleteTarget.id);
       setDeleteTarget(null);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to delete activity.');
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to delete activity.',
+      );
       setDeleteTarget(null);
     } finally {
       setDeleting(false);
@@ -118,7 +334,9 @@ export function Timeline({
             <select
               id="activity-type"
               value={type}
-              onChange={(e) => setType(e.target.value as 'note' | 'call' | 'email')}
+              onChange={(e) =>
+                setType(e.target.value as 'note' | 'call' | 'email')
+              }
             >
               <option value="note">Note</option>
               <option value="call">Call</option>
@@ -147,7 +365,11 @@ export function Timeline({
         </div>
         {error && <div className="form-error">{error}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={submitting}>
+          <button
+            type="submit"
+            className="btn btn-primary btn-sm"
+            disabled={submitting}
+          >
             {submitting ? 'Logging...' : '+ Log activity'}
           </button>
         </div>
@@ -162,125 +384,24 @@ export function Timeline({
         </div>
       ) : (
         <div className="timeline-list">
-          {activities.map((item) => {
-            const isEditing = editingId === item.id;
-            return (
-              <div
-                key={item.id}
-                className={`timeline-item${item.type === 'stage_change' ? ' stage-change' : ''}`}
-              >
-                <div className="timeline-top">
-                  <div className="timeline-meta">
-                    <ActivityTypeBadge type={item.type} />
-                    <span className="mono">{formatTimestamp(item.occurred_at)}</span>
-                    {item.deal_id && item.deal_name && dealId !== item.deal_id && (
-                      <Link to={`/deals/${item.deal_id}`} className="record-link">
-                        {item.deal_name}
-                      </Link>
-                    )}
-                    {item.contact_id && item.contact_name && contactId !== item.contact_id && (
-                      <Link to={`/contacts/${item.contact_id}`} className="record-link">
-                        {item.contact_name}
-                      </Link>
-                    )}
-                  </div>
-                  <div className="row-actions">
-                    {!isEditing && item.type !== 'stage_change' && (
-                      <button
-                        type="button"
-                        className="btn-ghost btn-sm"
-                        onClick={() => startEdit(item)}
-                        aria-label="Edit activity"
-                      >
-                        <Pencil size={14} />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="btn-ghost btn-sm"
-                      onClick={() => setDeleteTarget(item)}
-                      aria-label="Delete activity"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
-
-                {isEditing ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <textarea
-                      rows={2}
-                      value={editDesc}
-                      onChange={(e) => setEditDesc(e.target.value)}
-                      aria-label="Edit activity description"
-                      style={{
-                        background: 'var(--surface)',
-                        border: 'none',
-                        borderRadius: 'var(--radius-sm)',
-                        padding: '8px 10px',
-                      }}
-                    />
-                    <div className="activity-form-row" style={{ justifyContent: 'space-between' }}>
-                      <input
-                        type="date"
-                        value={editFollowUpDate}
-                        onChange={(e) => setEditFollowUpDate(e.target.value)}
-                        aria-label="Edit follow-up date"
-                        style={{
-                          background: 'var(--surface)',
-                          border: 'none',
-                          borderRadius: 'var(--radius-sm)',
-                          padding: '6px 10px',
-                        }}
-                      />
-                      <div className="row-actions">
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => setEditingId(null)}
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          onClick={() => void saveEdit(item)}
-                        >
-                          <Check size={14} />
-                          Save
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="timeline-desc">{item.description}</p>
-                )}
-
-                {item.follow_up_date && (
-                  <div className="timeline-followup">
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        className="followup-checkbox"
-                        checked={item.follow_up_done}
-                        onChange={() => void toggleFollowUp(item)}
-                      />
-                      <span
-                        style={{
-                          textDecoration: item.follow_up_done ? 'line-through' : 'none',
-                          color: 'var(--ink-muted)',
-                        }}
-                      >
-                        Follow up {formatCalendarDate(item.follow_up_date)}
-                      </span>
-                    </label>
-                    {item.is_overdue && !item.follow_up_done && <OverdueBadge />}
-                    {item.follow_up_done && <span className="badge badge-sea-green">Done</span>}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          {activities.map((item) => (
+            <TimelineItemRow
+              key={item.id}
+              item={item}
+              contactId={contactId}
+              dealId={dealId}
+              isEditing={editingId === item.id}
+              editDesc={editDesc}
+              editFollowUpDate={editFollowUpDate}
+              onEditDescChange={setEditDesc}
+              onEditFollowUpChange={setEditFollowUpDate}
+              onStartEdit={startEdit}
+              onCancelEdit={() => setEditingId(null)}
+              onSaveEdit={(target) => void saveEdit(target)}
+              onRequestDelete={setDeleteTarget}
+              onToggleFollowUp={(target) => void toggleFollowUp(target)}
+            />
+          ))}
         </div>
       )}
 

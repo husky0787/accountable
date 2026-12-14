@@ -59,12 +59,17 @@ describe('Timeline', () => {
     );
 
     expect(screen.getByText('Stage change')).toBeInTheDocument();
-    expect(screen.getByText('Moved from Proposal to Negotiation')).toBeInTheDocument();
+    expect(
+      screen.getByText('Moved from Proposal to Negotiation'),
+    ).toBeInTheDocument();
 
     // Log a new activity with follow-up date
     await user.selectOptions(screen.getByLabelText('Type'), 'email');
     await user.type(screen.getByLabelText('Follow-up date'), '2026-06-20');
-    await user.type(screen.getByLabelText('Activity details'), 'Sent contract draft');
+    await user.type(
+      screen.getByLabelText('Activity details'),
+      'Sent contract draft',
+    );
     await user.click(screen.getByRole('button', { name: /\+ Log activity/i }));
 
     expect(onCreate).toHaveBeenCalledWith({
@@ -80,7 +85,9 @@ describe('Timeline', () => {
     expect(onUpdate).toHaveBeenCalledWith(1, { follow_up_done: true });
 
     // Stage change entries cannot be edited; only the manual call entry has an Edit button
-    const editButtons = screen.getAllByRole('button', { name: 'Edit activity' });
+    const editButtons = screen.getAllByRole('button', {
+      name: 'Edit activity',
+    });
     expect(editButtons).toHaveLength(1);
     await user.click(editButtons[0]);
     const editArea = screen.getByLabelText('Edit activity description');
@@ -93,10 +100,14 @@ describe('Timeline', () => {
     });
 
     // Trigger delete confirmation
-    const deleteButtons = screen.getAllByRole('button', { name: 'Delete activity' });
+    const deleteButtons = screen.getAllByRole('button', {
+      name: 'Delete activity',
+    });
     await user.click(deleteButtons[0]);
     const dialog = screen.getByRole('dialog', { name: 'Delete activity' });
-    await user.click(within(dialog).getByRole('button', { name: 'Delete activity' }));
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Delete activity' }),
+    );
     expect(onDelete).toHaveBeenCalledWith(2);
   });
 });

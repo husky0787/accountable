@@ -23,16 +23,20 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
   if (!open) return null;
 
   return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="modal-card">
+    <div className="modal-backdrop">
+      <button
+        type="button"
+        className="modal-backdrop-dismiss"
+        aria-label="Dismiss dialog"
+        tabIndex={-1}
+        onClick={onClose}
+      />
+      <div
+        className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
         <div className="modal-header">
           <h2 className="modal-title">{title}</h2>
           <button
@@ -85,10 +89,20 @@ export function ConfirmDeleteModal({
         </div>
       )}
       <div className="modal-footer">
-        <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={busy}>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={onCancel}
+          disabled={busy}
+        >
           Cancel
         </button>
-        <button type="button" className="btn btn-danger" onClick={onConfirm} disabled={busy}>
+        <button
+          type="button"
+          className="btn btn-danger"
+          onClick={onConfirm}
+          disabled={busy}
+        >
           {busy ? 'Deleting...' : confirmLabel}
         </button>
       </div>

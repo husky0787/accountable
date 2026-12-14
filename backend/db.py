@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import (
     Boolean,
     Column,
+    CursorResult,
     Date,
     DateTime,
     Engine,
@@ -109,7 +111,14 @@ activities = Table(
 
 def utcnow() -> datetime:
     """Return naive UTC datetime for consistent SQLAlchemy Core storage."""
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+def inserted_id(result: CursorResult[Any]) -> int:
+    """Extract the integer primary key from a SQLAlchemy insert result."""
+    pk = result.inserted_primary_key
+    assert pk is not None
+    return int(pk[0])
 
 
 def get_database_url(db_url: str | None = None) -> str:

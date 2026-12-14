@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import Connection, delete, insert, select, update
 
-from backend.db import activities, contacts, deals, utcnow
+from backend.db import activities, contacts, deals, inserted_id, utcnow
 
 ACTIVITY_TYPES = ("note", "call", "email", "stage_change")
 MANUAL_ACTIVITY_TYPES = ("note", "call", "email")
@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/activities", tags=["activities"])
 
 def _to_naive_utc(dt: datetime) -> datetime:
     if dt.tzinfo is not None:
-        return dt.astimezone(timezone.utc).replace(tzinfo=None)
+        return dt.astimezone(UTC).replace(tzinfo=None)
     return dt
 
 
@@ -121,8 +121,12 @@ def log_stage_change(
             updated_at=now,
         )
     )
-    new_id = int(res.inserted_primary_key[0])
-    row = conn.execute(select(activities).where(activities.c.id == new_id)).mappings().one()
+    new_id = inserted_id(res)
+    row = (
+        conn.execute(select(activities).where(activities.c.id == new_id))
+        .mappings()
+        .one()
+    )
     return serialize_activity(dict(row))
 
 
@@ -134,9 +138,9 @@ def _fetch_enriched_activity(conn: Connection, activity_id: int) -> dict | None:
             deals.c.name.label("deal_name"),
         )
         .select_from(
-            activities.outerjoin(contacts, activities.c.contact_id == contacts.c.id).outerjoin(
-                deals, activities.c.deal_id == deals.c.id
-            )
+            activities.outerjoin(
+                contacts, activities.c.contact_id == contacts.c.id
+            ).outerjoin(deals, activities.c.deal_id == deals.c.id)
         )
         .where(activities.c.id == activity_id)
     )
@@ -150,9 +154,13 @@ def _fetch_enriched_activity(conn: Connection, activity_id: int) -> dict | None:
     )
 
 
-def _validate_links(conn: Connection, contact_id: int | None, deal_id: int | None) -> None:
+def _validate_links(
+    conn: Connection, contact_id: int | None, deal_id: int | None
+) -> None:
     if contact_id is not None:
-        exists = conn.execute(select(contacts.c.id).where(contacts.c.id == contact_id)).first()
+        exists = conn.execute(
+            select(contacts.c.id).where(contacts.c.id == contact_id)
+        ).first()
         if exists is None:
             raise HTTPException(status_code=404, detail="Contact not found")
     if deal_id is not None:
@@ -165,7 +173,9 @@ def _validate_links(conn: Connection, contact_id: int | None, deal_id: int | Non
 def create_activity(payload: ActivityCreate, request: Request) -> dict:
     engine = request.app.state.engine
     now = utcnow()
-    occurred_at = _to_naive_utc(payload.occurred_at) if payload.occurred_at is not None else now
+    occurred_at = (
+        _to_naive_utc(payload.occurred_at) if payload.occurred_at is not None else now
+    )
 
     with engine.begin() as conn:
         _validate_links(conn, payload.contact_id, payload.deal_id)
@@ -182,12 +192,16 @@ def create_activity(payload: ActivityCreate, request: Request) -> dict:
                 updated_at=now,
             )
         )
-        activity_id = int(res.inserted_primary_key[0])
-        return _fetch_enriched_activity(conn, activity_id)
+        activity_id = inserted_id(res)
+        created = _fetch_enriched_activity(conn, activity_id)
+        assert created is not None
+        return created
 
 
 @router.put("/{activity_id}")
-def update_activity(activity_id: int, payload: ActivityUpdate, request: Request) -> dict:
+def update_activity(
+    activity_id: int, payload: ActivityUpdate, request: Request
+) -> dict:
     engine = request.app.state.engine
     now = utcnow()
 
@@ -202,7 +216,8 @@ def update_activity(activity_id: int, payload: ActivityUpdate, request: Request)
 
         if existing["type"] == "stage_change":
             raise HTTPException(
-                status_code=400, detail="Automatic stage change activities cannot be edited"
+                status_code=400,
+                detail="Automatic stage change activities cannot be edited",
             )
 
         fields = payload.model_fields_set
@@ -221,8 +236,12 @@ def update_activity(activity_id: int, payload: ActivityUpdate, request: Request)
             _validate_links(conn, None, payload.deal_id)
             values["deal_id"] = payload.deal_id
 
-        final_contact_id = values["contact_id"] if "contact_id" in values else existing["contact_id"]
-        final_deal_id = values["deal_id"] if "deal_id" in values else existing["deal_id"]
+        final_contact_id = (
+            values["contact_id"] if "contact_id" in values else existing["contact_id"]
+        )
+        final_deal_id = (
+            values["deal_id"] if "deal_id" in values else existing["deal_id"]
+        )
         if final_contact_id is None and final_deal_id is None:
             raise HTTPException(
                 status_code=422, detail="Activity must be linked to a contact or a deal"
@@ -232,15 +251,21 @@ def update_activity(activity_id: int, payload: ActivityUpdate, request: Request)
         if "follow_up_done" in fields and payload.follow_up_done is not None:
             values["follow_up_done"] = payload.follow_up_done
 
-        conn.execute(update(activities).where(activities.c.id == activity_id).values(**values))
-        return _fetch_enriched_activity(conn, activity_id)
+        conn.execute(
+            update(activities).where(activities.c.id == activity_id).values(**values)
+        )
+        updated = _fetch_enriched_activity(conn, activity_id)
+        assert updated is not None
+        return updated
 
 
 @router.delete("/{activity_id}")
 def delete_activity(activity_id: int, request: Request) -> dict:
     engine = request.app.state.engine
     with engine.begin() as conn:
-        existing = conn.execute(select(activities.c.id).where(activities.c.id == activity_id)).first()
+        existing = conn.execute(
+            select(activities.c.id).where(activities.c.id == activity_id)
+        ).first()
         if existing is None:
             raise HTTPException(status_code=404, detail="Activity not found")
         conn.execute(delete(activities).where(activities.c.id == activity_id))

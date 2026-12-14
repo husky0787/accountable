@@ -35,7 +35,9 @@ describe('DataTable', () => {
     // Sort ascending by Name
     const nameSortBtn = screen.getByRole('button', { name: /Name/i });
     await user.click(nameSortBtn);
-    let bodyRows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    let bodyRows = within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .slice(1);
     expect(bodyRows[0]).toHaveTextContent('Alpha Co');
     expect(bodyRows[1]).toHaveTextContent('Beta Co');
 

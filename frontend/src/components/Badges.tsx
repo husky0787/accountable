@@ -28,11 +28,19 @@ export function StageBadge({ stage }: { stage: DealStage }) {
 }
 
 export function ContactStatusBadge({ status }: { status: ContactStatus }) {
-  return <span className={CONTACT_STATUS_CLASS[status]}>{CONTACT_STATUS_LABELS[status]}</span>;
+  return (
+    <span className={CONTACT_STATUS_CLASS[status]}>
+      {CONTACT_STATUS_LABELS[status]}
+    </span>
+  );
 }
 
 export function ActivityTypeBadge({ type }: { type: ActivityType }) {
-  return <span className={ACTIVITY_TYPE_CLASS[type]}>{ACTIVITY_TYPE_LABELS[type]}</span>;
+  return (
+    <span className={ACTIVITY_TYPE_CLASS[type]}>
+      {ACTIVITY_TYPE_LABELS[type]}
+    </span>
+  );
 }
 
 export function OverdueBadge({ label = 'Overdue' }: { label?: string }) {
@@ -47,7 +55,9 @@ export function DueBadge({
   label: string;
 }) {
   if (dueStatus === 'overdue') {
-    return <span className="badge badge-raspberry-solid">Overdue · {label}</span>;
+    return (
+      <span className="badge badge-raspberry-solid">Overdue · {label}</span>
+    );
   }
   if (dueStatus === 'due_soon') {
     return <span className="badge badge-marigold">Due soon · {label}</span>;

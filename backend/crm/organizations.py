@@ -108,7 +108,9 @@ def list_organizations(
         .subquery()
     )
 
-    contacts_count_col = func.coalesce(contacts_subq.c.contacts_count, 0).label("contacts_count")
+    contacts_count_col = func.coalesce(contacts_subq.c.contacts_count, 0).label(
+        "contacts_count"
+    )
     deals_count_col = func.coalesce(deals_subq.c.deals_count, 0).label("deals_count")
 
     stmt = select(organizations, contacts_count_col, deals_count_col).select_from(
@@ -170,7 +172,11 @@ def create_organization(payload: OrganizationCreate, request: Request) -> dict:
             )
         )
         org_id = int(res.inserted_primary_key[0])
-        row = conn.execute(select(organizations).where(organizations.c.id == org_id)).mappings().one()
+        row = (
+            conn.execute(select(organizations).where(organizations.c.id == org_id))
+            .mappings()
+            .one()
+        )
     return _serialize_org(dict(row), contacts_count=0, deals_count=0)
 
 
@@ -200,7 +206,9 @@ def get_organization(org_id: int, request: Request) -> dict:
         linked_deals = (
             conn.execute(
                 select(deals, contacts.c.name.label("contact_name"))
-                .select_from(deals.outerjoin(contacts, deals.c.contact_id == contacts.c.id))
+                .select_from(
+                    deals.outerjoin(contacts, deals.c.contact_id == contacts.c.id)
+                )
                 .where(deals.c.organization_id == org_id)
                 .order_by(desc(deals.c.value), asc(deals.c.name))
             )
@@ -239,7 +247,9 @@ def get_organization(org_id: int, request: Request) -> dict:
             "stage": d["stage"],
             "value": float(d["value"]),
             "probability": int(d["probability"]),
-            "expected_revenue": round(float(d["value"]) * int(d["probability"]) / 100.0, 2),
+            "expected_revenue": round(
+                float(d["value"]) * int(d["probability"]) / 100.0, 2
+            ),
             "close_date": d["close_date"].isoformat() if d["close_date"] else None,
             "is_overdue": bool(
                 d["stage"] in OPEN_STAGES
@@ -254,7 +264,9 @@ def get_organization(org_id: int, request: Request) -> dict:
 
 
 @router.put("/{org_id}")
-def update_organization(org_id: int, payload: OrganizationUpdate, request: Request) -> dict:
+def update_organization(
+    org_id: int, payload: OrganizationUpdate, request: Request
+) -> dict:
     engine = request.app.state.engine
     now = utcnow()
     with engine.begin() as conn:
@@ -277,13 +289,23 @@ def update_organization(org_id: int, payload: OrganizationUpdate, request: Reque
         if "notes" in fields:
             values["notes"] = payload.notes.strip() if payload.notes else None
 
-        conn.execute(update(organizations).where(organizations.c.id == org_id).values(**values))
-        row = conn.execute(select(organizations).where(organizations.c.id == org_id)).mappings().one()
+        conn.execute(
+            update(organizations).where(organizations.c.id == org_id).values(**values)
+        )
+        row = (
+            conn.execute(select(organizations).where(organizations.c.id == org_id))
+            .mappings()
+            .one()
+        )
         c_count = conn.execute(
-            select(func.count()).select_from(contacts).where(contacts.c.organization_id == org_id)
+            select(func.count())
+            .select_from(contacts)
+            .where(contacts.c.organization_id == org_id)
         ).scalar_one()
         d_count = conn.execute(
-            select(func.count()).select_from(deals).where(deals.c.organization_id == org_id)
+            select(func.count())
+            .select_from(deals)
+            .where(deals.c.organization_id == org_id)
         ).scalar_one()
 
     return _serialize_org(dict(row), contacts_count=c_count, deals_count=d_count)

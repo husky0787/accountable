@@ -17,7 +17,11 @@ def test_activities_crud_and_followup_toggle(client: TestClient) -> None:
 
     note = client.post(
         "/api/activities",
-        json={"type": "note", "description": "Initial discovery notes", "contact_id": contact["id"]},
+        json={
+            "type": "note",
+            "description": "Initial discovery notes",
+            "contact_id": contact["id"],
+        },
     )
     assert note.status_code == 201
 
@@ -74,13 +78,22 @@ def test_activities_security_and_utc_normalization(client: TestClient) -> None:
     contact = client.post("/api/contacts", json={"name": "Mina Park"}).json()
     deal = client.post(
         "/api/deals",
-        json={"name": "Mina Deal", "contact_id": contact["id"], "stage": "New", "value": 5000},
+        json={
+            "name": "Mina Deal",
+            "contact_id": contact["id"],
+            "stage": "New",
+            "value": 5000,
+        },
     ).json()
 
     # Reject forging stage_change via POST /api/activities
     forged = client.post(
         "/api/activities",
-        json={"type": "stage_change", "description": "Fake move", "deal_id": deal["id"]},
+        json={
+            "type": "stage_change",
+            "description": "Fake move",
+            "deal_id": deal["id"],
+        },
     )
     assert forged.status_code == 422
 

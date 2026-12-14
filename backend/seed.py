@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import date, datetime, timedelta
+from typing import Any
 
 from sqlalchemy import Connection, Engine, delete, func, insert, select
 
@@ -11,6 +12,7 @@ from backend.db import (
     create_db_engine,
     deals,
     init_db,
+    inserted_id,
     organizations,
     utcnow,
 )
@@ -43,12 +45,14 @@ def _insert_sample_data(conn: Connection) -> None:
     now = utcnow()
     today = date.today()
 
-    org_rows = [
+    org_rows: list[dict[str, Any]] = [
         {
             "name": "Northwind Logistics",
             "website": "https://northwindlogistics.example.com",
             "industry": "Logistics",
-            "notes": "Regional freight operator modernizing dispatch and warehouse tracking.",
+            "notes": (
+                "Regional freight operator modernizing dispatch and warehouse tracking."
+            ),
             "created_at": now - timedelta(days=140),
             "updated_at": now - timedelta(days=3),
         },
@@ -64,7 +68,10 @@ def _insert_sample_data(conn: Connection) -> None:
             "name": "Redwood Health Systems",
             "website": "https://redwoodhealth.example.com",
             "industry": "Healthcare",
-            "notes": "Outpatient clinic group evaluating annual supply and scheduling contracts.",
+            "notes": (
+                "Outpatient clinic group evaluating annual supply and "
+                "scheduling contracts."
+            ),
             "created_at": now - timedelta(days=110),
             "updated_at": now - timedelta(days=2),
         },
@@ -80,7 +87,10 @@ def _insert_sample_data(conn: Connection) -> None:
             "name": "Alder & Pine Retail",
             "website": "https://alderandpine.example.com",
             "industry": "Retail",
-            "notes": "Multi-store home goods retailer upgrading point-of-sale and inventory ops.",
+            "notes": (
+                "Multi-store home goods retailer upgrading point-of-sale and "
+                "inventory ops."
+            ),
             "created_at": now - timedelta(days=80),
             "updated_at": now - timedelta(days=4),
         },
@@ -97,9 +107,9 @@ def _insert_sample_data(conn: Connection) -> None:
     org_ids: dict[str, int] = {}
     for row in org_rows:
         res = conn.execute(insert(organizations).values(**row))
-        org_ids[row["name"]] = int(res.inserted_primary_key[0])
+        org_ids[str(row["name"])] = inserted_id(res)
 
-    contact_rows = [
+    contact_rows: list[dict[str, Any]] = [
         {
             "name": "Hannah Lindqvist",
             "email": "hannah.lindqvist@northwindlogistics.example.com",
@@ -225,9 +235,9 @@ def _insert_sample_data(conn: Connection) -> None:
     contact_ids: dict[str, int] = {}
     for row in contact_rows:
         res = conn.execute(insert(contacts).values(**row))
-        contact_ids[row["name"]] = int(res.inserted_primary_key[0])
+        contact_ids[str(row["name"])] = inserted_id(res)
 
-    deal_rows = [
+    deal_rows: list[dict[str, Any]] = [
         # New (3 open)
         {
             "name": "Vanguard Technician Mobile Rollout",
@@ -420,7 +430,9 @@ def _insert_sample_data(conn: Connection) -> None:
             "stage": "Won",
             "value": 28500.0,
             "probability": 100,
-            "close_date": max(date(today.year, today.month, 1), today - timedelta(days=3)),
+            "close_date": max(
+                date(today.year, today.month, 1), today - timedelta(days=3)
+            ),
             "position": 4,
             "created_at": now - timedelta(days=35),
             "updated_at": now - timedelta(days=3),
@@ -455,13 +467,16 @@ def _insert_sample_data(conn: Connection) -> None:
     deal_ids: dict[str, int] = {}
     for row in deal_rows:
         res = conn.execute(insert(deals).values(**row))
-        deal_ids[row["name"]] = int(res.inserted_primary_key[0])
+        deal_ids[str(row["name"])] = inserted_id(res)
 
-    activity_rows = [
+    activity_rows: list[dict[str, Any]] = [
         # Overdue follow-ups (3)
         {
             "type": "call",
-            "description": "Reviewed redlines on commercial SLA with Elena; waiting on legal sign-off.",
+            "description": (
+                "Reviewed redlines on commercial SLA with Elena; waiting on "
+                "legal sign-off."
+            ),
             "occurred_at": now - timedelta(days=4, hours=2),
             "contact_id": contact_ids["Elena Rostova"],
             "deal_id": deal_ids["Solstice Commercial Grid Analytics"],
@@ -470,7 +485,9 @@ def _insert_sample_data(conn: Connection) -> None:
         },
         {
             "type": "email",
-            "description": "Sent revised Cold-Chain hardware pricing breakdown to Marcus.",
+            "description": (
+                "Sent revised Cold-Chain hardware pricing breakdown to Marcus."
+            ),
             "occurred_at": now - timedelta(days=6, hours=3),
             "contact_id": contact_ids["Marcus Delgado"],
             "deal_id": deal_ids["Northwind Cold-Chain Telemetry"],
@@ -479,7 +496,9 @@ def _insert_sample_data(conn: Connection) -> None:
         },
         {
             "type": "call",
-            "description": "Left voicemail with Owen regarding clinic security questionnaire.",
+            "description": (
+                "Left voicemail with Owen regarding clinic security questionnaire."
+            ),
             "occurred_at": now - timedelta(days=5, hours=1),
             "contact_id": contact_ids["Owen Gallagher"],
             "deal_id": deal_ids["Redwood Patient Intake Portal"],
@@ -489,7 +508,10 @@ def _insert_sample_data(conn: Connection) -> None:
         # Upcoming follow-ups (4)
         {
             "type": "call",
-            "description": "Walked Hannah through final Midwest Hub rollout milestones and payment schedule.",
+            "description": (
+                "Walked Hannah through final Midwest Hub rollout milestones and "
+                "payment schedule."
+            ),
             "occurred_at": now - timedelta(hours=16),
             "contact_id": contact_ids["Hannah Lindqvist"],
             "deal_id": deal_ids["Northwind Midwest Hub Expansion"],
@@ -498,7 +520,10 @@ def _insert_sample_data(conn: Connection) -> None:
         },
         {
             "type": "email",
-            "description": "Shared annual fleet service proposal deck with Rachel for leadership review.",
+            "description": (
+                "Shared annual fleet service proposal deck with Rachel for "
+                "leadership review."
+            ),
             "occurred_at": now - timedelta(days=1, hours=4),
             "contact_id": contact_ids["Rachel Alvarez"],
             "deal_id": deal_ids["Vanguard Annual Fleet Service Contract"],
@@ -507,7 +532,10 @@ def _insert_sample_data(conn: Connection) -> None:
         },
         {
             "type": "note",
-            "description": "Dr. Nair requested two healthcare customer references before committee meeting.",
+            "description": (
+                "Dr. Nair requested two healthcare customer references before "
+                "committee meeting."
+            ),
             "occurred_at": now - timedelta(days=2, hours=5),
             "contact_id": contact_ids["Dr. Priya Nair"],
             "deal_id": deal_ids["Redwood Clinic Scheduling Upgrade"],
@@ -516,7 +544,10 @@ def _insert_sample_data(conn: Connection) -> None:
         },
         {
             "type": "email",
-            "description": "Introduced onboarding timeline to Kenji for Q3 seasonal inventory pilot.",
+            "description": (
+                "Introduced onboarding timeline to Kenji for Q3 seasonal "
+                "inventory pilot."
+            ),
             "occurred_at": now - timedelta(days=1, hours=9),
             "contact_id": contact_ids["Kenji Takahashi"],
             "deal_id": deal_ids["Alder & Pine Seasonal Inventory Pilot"],
@@ -526,7 +557,9 @@ def _insert_sample_data(conn: Connection) -> None:
         # Completed follow-ups (2)
         {
             "type": "call",
-            "description": "Confirmed signed order form with Tessa for Warehouse Barcoding.",
+            "description": (
+                "Confirmed signed order form with Tessa for Warehouse Barcoding."
+            ),
             "occurred_at": now - timedelta(days=3, hours=3),
             "contact_id": contact_ids["Tessa Holloway"],
             "deal_id": deal_ids["Alder & Pine Warehouse Barcoding"],
@@ -535,7 +568,10 @@ def _insert_sample_data(conn: Connection) -> None:
         },
         {
             "type": "email",
-            "description": "Delivered quality audit sample reports to Claire ahead of plant review.",
+            "description": (
+                "Delivered quality audit sample reports to Claire ahead of "
+                "plant review."
+            ),
             "occurred_at": now - timedelta(days=4, hours=6),
             "contact_id": contact_ids["Claire Beaumont"],
             "deal_id": deal_ids["Helios Quality Audit Suite"],
@@ -600,7 +636,10 @@ def _insert_sample_data(conn: Connection) -> None:
         # General notes, calls, emails (7)
         {
             "type": "note",
-            "description": "Discovery call went well; Samir wants offline tablet support for rural routes.",
+            "description": (
+                "Discovery call went well; Samir wants offline tablet support "
+                "for rural routes."
+            ),
             "occurred_at": now - timedelta(days=2, hours=8),
             "contact_id": contact_ids["Samir Patel"],
             "deal_id": deal_ids["Vanguard Technician Mobile Rollout"],
@@ -609,7 +648,9 @@ def _insert_sample_data(conn: Connection) -> None:
         },
         {
             "type": "call",
-            "description": "Checked in with Noah on Q2 solar project financing approval window.",
+            "description": (
+                "Checked in with Noah on Q2 solar project financing approval window."
+            ),
             "occurred_at": now - timedelta(days=3, hours=7),
             "contact_id": contact_ids["Noah Whitaker"],
             "deal_id": deal_ids["Solstice Inverter Maintenance Plan"],
@@ -618,7 +659,10 @@ def _insert_sample_data(conn: Connection) -> None:
         },
         {
             "type": "note",
-            "description": "David confirmed Plant 3 budget opens next quarter after line retooling.",
+            "description": (
+                "David confirmed Plant 3 budget opens next quarter after line "
+                "retooling."
+            ),
             "occurred_at": now - timedelta(days=4, hours=4),
             "contact_id": contact_ids["David Okafor"],
             "deal_id": deal_ids["Helios Plant 3 Safety Sensors"],
@@ -627,7 +671,10 @@ def _insert_sample_data(conn: Connection) -> None:
         },
         {
             "type": "email",
-            "description": "Sent quarterly usage summary to Claire; team adoption is at 94 percent.",
+            "description": (
+                "Sent quarterly usage summary to Claire; team adoption is at 94 "
+                "percent."
+            ),
             "occurred_at": now - timedelta(days=8, hours=2),
             "contact_id": contact_ids["Claire Beaumont"],
             "deal_id": deal_ids["Helios ERP Connector"],
@@ -636,7 +683,9 @@ def _insert_sample_data(conn: Connection) -> None:
         },
         {
             "type": "note",
-            "description": "Tessa mentioned two new Pacific Northwest store openings in autumn.",
+            "description": (
+                "Tessa mentioned two new Pacific Northwest store openings in autumn."
+            ),
             "occurred_at": now - timedelta(days=9, hours=5),
             "contact_id": contact_ids["Tessa Holloway"],
             "deal_id": None,
@@ -645,7 +694,9 @@ def _insert_sample_data(conn: Connection) -> None:
         },
         {
             "type": "call",
-            "description": "Kickoff review with Elena after Solstice Field Commissioning closed.",
+            "description": (
+                "Kickoff review with Elena after Solstice Field Commissioning closed."
+            ),
             "occurred_at": now - timedelta(days=28),
             "contact_id": contact_ids["Elena Rostova"],
             "deal_id": deal_ids["Solstice Field Commissioning Kit"],
@@ -654,7 +705,9 @@ def _insert_sample_data(conn: Connection) -> None:
         },
         {
             "type": "email",
-            "description": "Thanked Hannah for referring Marcus on the cold-chain expansion.",
+            "description": (
+                "Thanked Hannah for referring Marcus on the cold-chain expansion."
+            ),
             "occurred_at": now - timedelta(days=12),
             "contact_id": contact_ids["Hannah Lindqvist"],
             "deal_id": None,

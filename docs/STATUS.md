@@ -18,11 +18,17 @@ Run all commands from the repository root (works on Mac, Linux, and Windows):
   ```
   Clears all tables and restores the initial sample dataset (6 organizations, 12 contacts, 18 deals across all 6 stages, and 22 activities with upcoming and overdue follow-ups).
 
-- **Run all tests (backend `pytest` + frontend `vitest` + Playwright E2E)**:
+- **Run all tests (backend `pytest` + frontend `vitest` + Playwright E2E, with >=80% unit coverage)**:
   ```bash
   npm test
   ```
   Uses isolated temporary SQLite databases so your live data in `backend/accountable.db` is never modified, and starts its own backend/frontend servers automatically.
+
+- **Run full harness checks (gitleaks, format, lint & complexity <= 15, typecheck, and `npm test`)**:
+  ```bash
+  npm run check
+  ```
+  Use `npm run check:quick` to run all checks except Playwright E2E tests, and `npm run format` to format backend (`ruff format`) and frontend (`prettier`) files.
 
 ## Completed Work
 
@@ -44,3 +50,9 @@ Run all commands from the repository root (works on Mac, Linux, and Windows):
   - Renamed `docs/SPEC.md` to [docs/spec.md](spec.md) and rewrote it to describe the whole product as it stands today, with the problem statement brought in from the intent and nothing pointing to the intent as the authority. It now records current behavior such as closing dates set on Won/Lost, activity validation, follow-up due-soon status, delete counts and exact sample data.
   - [AGENTS.md](../AGENTS.md): `docs/spec.md` is read first; each change has a folder `docs/changes/<branch name>/` with its `intent.md` and `plan.md`, and only the current change's folder is read.
   - [REVIEW.md](REVIEW.md): added a line to flag code that `spec.md` doesn't describe.
+- **Enforced checks & quality harness (`harness` branch)**:
+  - Added `npm run check`, `npm run check:quick`, and `npm run format` (`scripts/check.mjs`, `scripts/format.mjs`, `scripts/runner.mjs`), enforcing:
+    - Secret scanning across git history and working tree via `gitleaks` (`.gitleaks.toml`, allowing git-ignored `.env` while failing if `.env` is tracked or committed).
+    - Backend `ruff format`, `ruff check` (including `C901` max complexity 15), and `ty check`.
+    - Frontend `prettier`, `eslint` (recommended JS, TypeScript, React Hooks, `jsx-a11y`, and `complexity` max 15), and `tsc -b`.
+    - `pytest --cov` (12 tests, ~90% coverage) and `vitest run --coverage` (14 suites / 30 tests, >= 80% coverage across statements, branches, functions, and lines), plus Playwright E2E tests (`npm test`).
