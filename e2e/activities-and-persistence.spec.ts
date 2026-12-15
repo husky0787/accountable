@@ -61,7 +61,10 @@ test('Activities logging, editing, deleting, follow-ups on Dashboard, and persis
 
   // Also log an activity directly on a Deal detail page
   await page.getByRole('link', { name: 'Deals' }).click();
+  await expect(page).toHaveURL(/\/deals$/);
+  await expect(page.getByRole('heading', { name: 'Deals', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Helios Quality Audit Suite' }).click();
+  await expect(page.getByRole('heading', { name: 'Helios Quality Audit Suite' })).toBeVisible();
   await page.getByLabel('Type').selectOption('note');
   await page.getByLabel('Activity details').fill('Confirmed plant QA checklist with engineering');
   await page.getByRole('button', { name: /\+ Log activity/i }).click();
