@@ -17,12 +17,13 @@ Accountable is a business management system: a sales CRM that will grow into a f
 - **Four kinds of record**: **Organization**, **Contact**, **Deal** and **Activity**.
 - Every change is kept in a local SQLite database: it survives a browser refresh and an app restart. The app needs no internet connection to use.
 - Realistic sample data fills every screen the first time it starts, and one command resets the data to that sample data.
+- Light mode by default, with a dark mode toggle across every section that remembers the choice in the browser.
 
 ### 1.3 Not in the product yet
 
 - Sign-in, user accounts, several users sharing data, or a record of who did what.
 - Access from anywhere other than the computer it runs on.
-- Dark mode or a layout for phones (the product is light mode, for laptop and desktop screens).
+- Following the device's own dark mode setting or a layout for phones (the product is for laptop and desktop screens).
 - AI features; email, calendar or phone integrations; webhooks.
 - Currencies other than US dollars (`$`).
 - Reports beyond the Dashboard, tags, custom fields, changing the pipeline stages, and importing or exporting data.
@@ -193,18 +194,18 @@ All endpoints take and return JSON. Validation errors return `422`; missing reco
 
 ## 6. Screens
 
-The frontend talks only to the backend's JSON API. Every table has a search box that filters the rows in the browser, column headings that sort when clicked, a button to add a record, and Edit and Delete on each row. Adding and editing happen in a dialog. Every failed action shows an error message on the page without losing what's on screen.
+The frontend talks only to the backend's JSON API. Every table has a search box that filters the rows in the browser, column headings that sort when clicked, a button to add a record, and Edit and Delete on each row. Adding and editing happen in a dialog. Every failed action shows an error message on the page without losing what's on screen. All screens, charts, tooltips, dialogs, messages and empty states follow the active color mode.
 
-- **App shell**: a rounded white top bar floating on the page background, with:
+- **App shell**: a rounded surface top bar (`#FFFFFF` in light mode, `#000000` in dark mode) floating on the page background, with:
   - Left: the **Accountable** wordmark (Instrument Sans bold with a Sea Green mark) and the Instrument Serif italic tagline *Calm daily sales ledger*.
-  - Center: pill navigation on `#F0F4F5` with a white pill for the active section: `Dashboard`, `Organizations`, `Contacts`, `Deals`, `Pipeline`.
-  - Right: a Sea Green `+ New deal` button that opens the new deal dialog from any page; the page in view refreshes after it saves.
+  - Center: pill navigation on the mode's track surface (`#F0F4F5` in light mode, a dark track in dark mode) with a surface pill for the active section: `Dashboard`, `Organizations`, `Contacts`, `Deals`, `Pipeline`.
+  - Right: a theme toggle button (icon and short label: `Dark` in light mode, `Light` in dark mode) beside the Sea Green `+ New deal` button. Light mode is the default; toggling switches immediately between light and dark modes across every page and saves the choice in browser `localStorage`, applied before first paint on load or reload without flashing light mode and unaffected by `npm run seed`. `+ New deal` opens the new deal dialog from any page, and the page in view refreshes after it saves.
   - Unknown addresses go to the Dashboard.
 - **Dashboard (`/`)**, the landing page:
   - Header with the title and today's date.
   - **Hero band** (two columns):
     - Left: four KPI cards, each with a color swatch and a `JetBrains Mono` figure — `Open pipeline` (with the number of open deals and how many are overdue), `Expected revenue` (weighted by close probability), `Won revenue` (with the amount closed this month) and `Deals won` (all won, with the average won value).
-    - Right: the **Sales funnel**, a tapered diagram of flat-colored trapezoids from `New` to `Won` (Sea Green, Marigold, Coral, Cerulean, Midnight). Each band shows the cumulative value and percentage; the left label gives the stage, deal count and usual probability; the right label gives the value currently in the stage. A footer sums up the open pipeline and won revenue.
+    - Right: the **Sales funnel**, a tapered diagram of flat-colored trapezoids from `New` to `Won` (Sea Green, Marigold, Coral, Cerulean, and Midnight in light mode or Sea Mist in dark mode). Each band shows the cumulative value and percentage; the left label gives the stage, deal count and usual probability; the right label gives the value currently in the stage. A footer sums up the open pipeline and won revenue.
   - **Charts row** (7:5):
     - Line chart **Revenue won by month**: won revenue (Sea Green, solid) against expected revenue (Cerulean, dashed) over the last six months.
     - Grouped bar chart **Deals won by month**: won (Sea Green), open (Marigold) and lost (Coral) deal counts per month.
@@ -227,8 +228,8 @@ The frontend talks only to the backend's JSON API. Every table has a search box 
   - Entries newest first, each with its type badge, time, links to the other linked record, its follow-up date and an `Overdue` badge when late. A follow-up has a checkbox to mark it done or not done, and shows `Done` once done. Logged entries can be edited (description and follow-up date) and deleted; stage-change entries can only be deleted.
 - **Pipeline (`/pipeline`)**:
   - Header with summary chips for the board's **Open pipeline** and **Expected revenue**.
-  - Six columns on `#E7EEF0`: `New`, `Qualified`, `Proposal`, `Negotiation`, `Won`, `Lost`. Each header has a solid stage pill, the deal count, the column's total value and expected revenue, and a `+` button that opens the new deal dialog at that stage. An empty column reads *Drop a deal here*.
-  - White cards show the deal name (links to the detail page), organization, value, probability (or `Won`) and close date, with the `Overdue` badge when late.
+  - Six columns (`#E7EEF0` in light mode, dark-tinted columns in dark mode): `New`, `Qualified`, `Proposal`, `Negotiation`, `Won`, `Lost`. Each header has a solid stage pill, the deal count, the column's total value and expected revenue, and a `+` button that opens the new deal dialog at that stage. An empty column reads *Drop a deal here*.
+  - Surface cards (`#FFFFFF` in light mode, `#000000` in dark mode) show the deal name (links to the detail page), organization, value, probability (or `Won`) and close date, with the `Overdue` badge when late.
   - Dragging a card to another column, or higher or lower in its own, moves it to where it was dropped — including after the last card — and the board and column figures update at once, before the save finishes. A failed move puts the cards back where they were and shows an error.
 
 ---
@@ -242,21 +243,38 @@ Follows the [brand guidelines](../.agents/skills/brand/SKILL.md), which take pri
 - **Accent (tagline, empty-state lines)**: `Instrument Serif` italic.
 - **Numbers, money and identifiers**: `JetBrains Mono` with tabular figures, so tables, KPIs and pipeline totals line up.
 
-### 7.2 Colors (light mode)
+### 7.2 Colors & Modes
+
+All colors are defined once as central tokens in `frontend/src/theme.css` and reused across CSS, SVG diagrams, charts, badges, dialogs and messages, with no scattered color overrides.
+
+#### Light mode (default)
+Matches the approved light-mode appearance, apart from the theme toggle in the top bar:
 - **Page background**: `#F0F4F5`.
-- **Panels and cards**: `#FFFFFF`, rounded (12–20px), with **no outlines or borders**; separation comes from the background and whitespace.
+- **Panels and cards**: `#FFFFFF`, rounded (12–20px), with **no outlines or borders**; separation comes from the background and whitespace (with `#F7FAFB` soft inner surfaces).
 - **Pipeline columns**: `#E7EEF0`.
 - **Ink**: Midnight `#073B4C`, with muted variants for secondary labels.
 - **Accents**:
   - **Sea Green** `#06D6A0` — primary actions (Midnight text on fills; a darker green for small text on white).
   - **Marigold** `#FFC145` — secondary (Midnight text on fills; a darker gold for small text on white).
-  - **Coral** `#F78C6B` — tertiary (Midnight text on fills).
+  - **Coral** `#F78C6B` — tertiary (Midnight text on fills; a darker coral for small text on white).
   - **Cerulean** `#118AB2` — information (white text on fills).
   - **Raspberry** `#EF476F` — overdue deals, overdue follow-ups and delete confirmations (white text on fills).
-- **Chart series order**: Sea Green, Marigold, Coral, Cerulean, Raspberry.
+- **Won stage**: Midnight `#073B4C` fill with white text.
+
+#### Dark mode
+Follows the [brand guidelines](../.agents/skills/brand/SKILL.md) dark-mode tokens:
+- **Page background**: `#04232E`.
+- **Panels and cards**: `#000000`, rounded (12–20px), with **no outlines or borders**; separation comes from the `#04232E` background, whitespace, and distinct dark inner surfaces for nested rows, inputs, dialogs and chart tooltips.
+- **Pipeline columns**: dark-tinted columns distinct from both `#04232E` and `#000000` deal cards.
+- **Ink**: Sea Mist `#CDD8DB`, with dark-mode muted and subtle variants.
+- **Contrast**: normal text in dark mode meets WCAG AA (`>= 4.5:1`) on its background, with lightened small-text and tinted-badge accent tokens on dark surfaces alongside the fill-text rules (Sea Green, Marigold and Coral use dark ink on fills; Cerulean and Raspberry use white text on fills, or high-contrast dark-mode fills if needed for readability).
+- **Won stage**: Sea Mist `#CDD8DB` fill with dark ink (`#04232E`) across the Sales funnel band, `Won` badges and the Pipeline `Won` column header pill so it stays clearly readable against `#000000` and dark columns.
+- **Charts, dialogs and messages**: charts (grid lines, axis ticks, dot strokes, legends and tooltips), modals, error banners, form errors, empty states and native controls (`color-scheme`) follow the active mode tokens.
+- **Chart series order** (both modes): Sea Green, Marigold, Coral, Cerulean, Raspberry.
 
 ### 7.3 Rules
 - No single-edge borders on panels and no line across the top of the page.
 - No gradient fills.
 - Plain business English: short labels, no jargon, no exclamation marks.
 - Every amount is US dollars with `$`, e.g. `$24,500`.
+- Light mode is the default; the chosen mode persists in browser `localStorage` only (never auto-detected from the OS/device setting).
