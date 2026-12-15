@@ -10,6 +10,13 @@ from backend.db import create_db_engine, init_db
 from backend.main import create_app
 
 
+def pytest_configure(config: pytest.Config) -> None:
+    """Ensure the parent directory of a nested --basetemp exists on fresh checkouts."""
+    basetemp = config.option.basetemp
+    if basetemp:
+        Path(basetemp).parent.mkdir(parents=True, exist_ok=True)
+
+
 @pytest.fixture()
 def temp_db_url(tmp_path: Path) -> str:
     db_file = tmp_path / "test_accountable.db"
