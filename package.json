@@ -12,6 +12,7 @@
     "check": "node scripts/check.mjs",
     "check:quick": "node scripts/check.mjs --quick",
     "format": "node scripts/format.mjs",
+    "prepare": "lefthook install",
     "test": "node scripts/test.mjs",
     "test:backend": "uv run pytest --cov",
     "test:frontend": "npm --workspace frontend run test",
@@ -20,6 +21,7 @@
   "devDependencies": {
     "@playwright/test": "^1.52.0",
     "@types/node": "^26.6.12",
-    "concurrently": "^9.1.2"
+    "concurrently": "^9.1.2",
+    "lefthook": "^2.3.3"
   }
 }

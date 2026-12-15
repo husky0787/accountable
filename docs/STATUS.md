@@ -56,3 +56,8 @@ Run all commands from the repository root (works on Mac, Linux, and Windows):
     - Backend `ruff format`, `ruff check` (including `C901` max complexity 15), and `ty check`.
     - Frontend `prettier`, `eslint` (recommended JS, TypeScript, React Hooks, `jsx-a11y`, and `complexity` max 15), and `tsc -b`.
     - `pytest --cov` (12 tests, ~90% coverage) and `vitest run --coverage` (14 suites / 30 tests, >= 80% coverage across statements, branches, functions, and lines), plus Playwright E2E tests (`npm test`).
+- **Feedback hooks (`harness` branch)**:
+  - Added `lefthook` pre-commit hook ([lefthook.yml](../lefthook.yml), installed automatically via `npm install` / `prepare`) to format staged frontend/backend files and run `eslint`, `ruff check`, `tsc`, `ty check`, and staged `gitleaks` without running tests.
+  - Added Antigravity coding agent hooks in [.agents/hooks.json](../.agents/hooks.json) backed by [scripts/agent-hooks.mjs](../scripts/agent-hooks.mjs): `PreToolUse` (`scripts/agent-guard-env.mjs`) blocks edits and shell commands targeting `.env`, and `Stop` (`scripts/agent-check-on-stop.mjs`) runs `npm run check:quick` on turn completion and blocks at most once per turn on failure.
+- **CI workflow (`harness` branch)**:
+  - Added [.github/workflows/ci.yml](../.github/workflows/ci.yml) with a single `check` job running on every push to any branch (`ubuntu-latest`): runs `gitleaks` first across git history and working tree before installing Node 24 (`actions/setup-node@v7.2.0`) and latest `uv` (`astral-sh/setup-uv@v10.4.2`), then runs `npm run check` using the runner's preinstalled Google Chrome and uploads the Playwright report (`playwright-report/` and `test-results/`) on failure.
