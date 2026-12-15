@@ -1,6 +1,6 @@
 # Accountable — Project Status
 
-The **Sales CRM MVP** is implemented and verified end-to-end across backend unit tests, frontend unit tests, Playwright E2E tests, and a real-browser walkthrough.
+The **Accountable Sales CRM** (MVP, quality harness, and light/dark themes) is implemented and verified end-to-end across backend unit tests, frontend unit tests, Playwright E2E tests, and real-browser walkthroughs.
 
 ## How to Run, Seed, and Test
 
