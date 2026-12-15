@@ -40,7 +40,7 @@ function OrganizationAccountCard({ org }: { org: OrganizationDetail }) {
                 href={org.website!}
                 target="_blank"
                 rel="noreferrer"
-                style={{ color: 'var(--cerulean)' }}
+                className="external-link"
               >
                 {org.website!.replace(/^https?:\/\//, '')}
               </a>

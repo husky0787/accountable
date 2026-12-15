@@ -12,4 +12,11 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
 
 afterEach(() => {
   cleanup();
+  try {
+    window.localStorage.clear();
+  } catch {
+    // Ignore storage cleanup errors when storage is mocked to throw
+  }
+  delete document.documentElement.dataset.theme;
+  document.documentElement.style.colorScheme = '';
 });

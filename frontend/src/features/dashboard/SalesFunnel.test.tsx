@@ -89,4 +89,44 @@ describe('SalesFunnel', () => {
     );
     expect(screen.getAllByText('$0').length).toBeGreaterThan(0);
   });
+
+  it('uses central CSS variables instead of hardcoded hex colors on bands and guide lines', () => {
+    const { container } = render(
+      <SalesFunnel
+        stages={stages}
+        openPipelineValue={125000}
+        wonRevenueTotal={25000}
+      />,
+    );
+
+    const wonGroup = container.querySelector('[data-funnel-stage="Won"]');
+    const wonPoly = wonGroup?.querySelector('polygon');
+    expect(wonPoly).toHaveAttribute('fill', 'var(--won-bg)');
+
+    const negotiationPoly = container.querySelector(
+      '[data-funnel-stage="Negotiation"] polygon',
+    );
+    expect(negotiationPoly).toHaveAttribute('fill', 'var(--cerulean-solid)');
+
+    const newPoly = container.querySelector(
+      '[data-funnel-stage="New"] polygon',
+    );
+    expect(newPoly).toHaveAttribute('fill', 'var(--sea-green)');
+
+    const lines = Array.from(container.querySelectorAll('svg line'));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) {
+      expect(line).toHaveAttribute('stroke', 'var(--funnel-guide)');
+    }
+
+    const coloredNodes = container.querySelectorAll(
+      'svg polygon, svg line, svg text',
+    );
+    for (const node of coloredNodes) {
+      const fill = node.getAttribute('fill') ?? '';
+      const stroke = node.getAttribute('stroke') ?? '';
+      expect(fill.startsWith('#')).toBe(false);
+      expect(stroke.startsWith('#')).toBe(false);
+    }
+  });
 });

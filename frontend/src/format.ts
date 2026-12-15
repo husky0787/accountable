@@ -25,15 +25,6 @@ export const STAGE_DEFAULT_PROBABILITIES: Record<DealStage, number> = {
   Lost: 0,
 };
 
-export const STAGE_COLORS: Record<DealStage, string> = {
-  New: '#06D6A0',
-  Qualified: '#FFC145',
-  Proposal: '#F78C6B',
-  Negotiation: '#118AB2',
-  Won: '#073B4C',
-  Lost: '#EF476F',
-};
-
 export const CONTACT_STATUS_LABELS: Record<ContactStatus, string> = {
   lead: 'Lead',
   qualified: 'Qualified',

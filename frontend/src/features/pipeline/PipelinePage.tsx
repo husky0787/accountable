@@ -102,11 +102,14 @@ const STAGE_PILL_STYLE: Record<
   DealStage,
   { background: string; color: string }
 > = {
-  New: { background: 'var(--sea-green)', color: 'var(--ink)' },
-  Qualified: { background: 'var(--marigold)', color: 'var(--ink)' },
-  Proposal: { background: 'var(--coral)', color: 'var(--ink)' },
-  Negotiation: { background: 'var(--cerulean)', color: '#FFFFFF' },
-  Won: { background: 'var(--ink)', color: '#FFFFFF' },
+  New: { background: 'var(--sea-green)', color: 'var(--ink-on-accent)' },
+  Qualified: { background: 'var(--marigold)', color: 'var(--ink-on-accent)' },
+  Proposal: { background: 'var(--coral)', color: 'var(--ink-on-accent)' },
+  Negotiation: {
+    background: 'var(--cerulean-solid)',
+    color: 'var(--on-cerulean-solid)',
+  },
+  Won: { background: 'var(--won-bg)', color: 'var(--won-text)' },
   Lost: { background: 'var(--slate-tint)', color: 'var(--ink-muted)' },
 };
 

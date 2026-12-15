@@ -129,7 +129,7 @@ export function OrganizationsPage({ refreshKey = 0 }: OrganizationsPageProps) {
               href={row.original.website!}
               target="_blank"
               rel="noreferrer"
-              style={{ color: 'var(--cerulean)' }}
+              className="external-link"
             >
               {row.original.website!.replace(/^https?:\/\//, '')}
             </a>

@@ -3,6 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (() => {
+        let theme = 'light';
+        try {
+          if (window.localStorage.getItem('accountable-theme') === 'dark') {
+            theme = 'dark';
+          }
+        } catch {
+          // Ignore storage errors and keep default light mode
+        }
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
     <link
       rel="icon"
       type="image/svg+xml"

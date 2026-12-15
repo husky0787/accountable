@@ -16,6 +16,23 @@ interface DashboardChartsProps {
   monthlySeries: MonthlySeriesPoint[];
 }
 
+const TOOLTIP_STYLE_PROPS = {
+  contentStyle: {
+    background: 'var(--tooltip-bg)',
+    border: 'none',
+    borderRadius: 12,
+    boxShadow: 'var(--shadow-tooltip)',
+    fontFamily: 'Instrument Sans, sans-serif',
+  },
+  labelStyle: {
+    color: 'var(--ink)',
+    fontWeight: 600,
+  },
+  itemStyle: {
+    color: 'var(--ink-muted)',
+  },
+};
+
 export function DashboardCharts({ monthlySeries }: DashboardChartsProps) {
   return (
     <div className="charts-grid">
@@ -45,17 +62,17 @@ export function DashboardCharts({ monthlySeries }: DashboardChartsProps) {
               data={monthlySeries}
               margin={{ top: 10, right: 16, left: 4, bottom: 4 }}
             >
-              <CartesianGrid stroke="#EDF2F4" vertical={false} />
+              <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fill: '#6E8C96', fontSize: 12 }}
+                tick={{ fill: 'var(--ink-subtle)', fontSize: 12 }}
                 axisLine={false}
                 tickLine={false}
               />
               <YAxis
                 tickFormatter={(value: number) => formatCompactCurrency(value)}
                 tick={{
-                  fill: '#6E8C96',
+                  fill: 'var(--ink-subtle)',
                   fontSize: 11.5,
                   fontFamily: 'JetBrains Mono, monospace',
                 }}
@@ -68,30 +85,25 @@ export function DashboardCharts({ monthlySeries }: DashboardChartsProps) {
                   formatCurrency(value),
                   name,
                 ]}
-                contentStyle={{
-                  background: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: 12,
-                  boxShadow: '0 10px 28px rgba(7, 59, 76, 0.12)',
-                  fontFamily: 'Instrument Sans, sans-serif',
-                }}
+                cursor={{ stroke: 'var(--chart-grid)' }}
+                {...TOOLTIP_STYLE_PROPS}
               />
               <Line
                 type="monotone"
                 dataKey="won_revenue"
                 name="Won revenue ($)"
-                stroke="#06D6A0"
+                stroke="var(--sea-green)"
                 strokeWidth={3}
                 dot={{
                   r: 4.5,
-                  fill: '#FFFFFF',
-                  stroke: '#06D6A0',
+                  fill: 'var(--surface)',
+                  stroke: 'var(--sea-green)',
                   strokeWidth: 2.5,
                 }}
                 activeDot={{
                   r: 6,
-                  fill: '#06D6A0',
-                  stroke: '#FFFFFF',
+                  fill: 'var(--sea-green)',
+                  stroke: 'var(--surface)',
                   strokeWidth: 2,
                 }}
               />
@@ -99,19 +111,19 @@ export function DashboardCharts({ monthlySeries }: DashboardChartsProps) {
                 type="monotone"
                 dataKey="expected_revenue"
                 name="Expected ($)"
-                stroke="#118AB2"
+                stroke="var(--cerulean)"
                 strokeWidth={2}
                 strokeDasharray="4 4"
                 dot={{
                   r: 3.5,
-                  fill: '#FFFFFF',
-                  stroke: '#118AB2',
+                  fill: 'var(--surface)',
+                  stroke: 'var(--cerulean)',
                   strokeWidth: 2,
                 }}
                 activeDot={{
                   r: 5,
-                  fill: '#118AB2',
-                  stroke: '#FFFFFF',
+                  fill: 'var(--cerulean)',
+                  stroke: 'var(--surface)',
                   strokeWidth: 2,
                 }}
               />
@@ -155,17 +167,17 @@ export function DashboardCharts({ monthlySeries }: DashboardChartsProps) {
               barGap={3}
               barCategoryGap="24%"
             >
-              <CartesianGrid stroke="#EDF2F4" vertical={false} />
+              <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fill: '#6E8C96', fontSize: 12 }}
+                tick={{ fill: 'var(--ink-subtle)', fontSize: 12 }}
                 axisLine={false}
                 tickLine={false}
               />
               <YAxis
                 allowDecimals={false}
                 tick={{
-                  fill: '#6E8C96',
+                  fill: 'var(--ink-subtle)',
                   fontSize: 11.5,
                   fontFamily: 'JetBrains Mono, monospace',
                 }}
@@ -173,32 +185,27 @@ export function DashboardCharts({ monthlySeries }: DashboardChartsProps) {
                 tickLine={false}
               />
               <Tooltip
-                contentStyle={{
-                  background: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: 12,
-                  boxShadow: '0 10px 28px rgba(7, 59, 76, 0.12)',
-                  fontFamily: 'Instrument Sans, sans-serif',
-                }}
+                cursor={{ fill: 'var(--chart-cursor)' }}
+                {...TOOLTIP_STYLE_PROPS}
               />
               <Bar
                 dataKey="won_count"
                 name="Won"
-                fill="#06D6A0"
+                fill="var(--sea-green)"
                 barSize={11}
                 radius={[4, 4, 0, 0]}
               />
               <Bar
                 dataKey="open_count"
                 name="Open"
-                fill="#FFC145"
+                fill="var(--marigold)"
                 barSize={11}
                 radius={[4, 4, 0, 0]}
               />
               <Bar
                 dataKey="lost_count"
                 name="Lost"
-                fill="#F78C6B"
+                fill="var(--coral)"
                 barSize={11}
                 radius={[4, 4, 0, 0]}
               />

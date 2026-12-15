@@ -6,7 +6,7 @@ const STAGE_CLASS: Record<DealStage, string> = {
   Qualified: 'badge badge-marigold',
   Proposal: 'badge badge-coral',
   Negotiation: 'badge badge-cerulean',
-  Won: 'badge badge-midnight',
+  Won: 'badge badge-won',
   Lost: 'badge badge-raspberry',
 };
 

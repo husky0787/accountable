@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Moon, Plus, Sun } from 'lucide-react';
+import { useTheme } from '../theme';
 
 interface LayoutProps {
   onNewDeal: () => void;
@@ -16,6 +17,9 @@ const NAV_ITEMS = [
 ];
 
 export function Layout({ onNewDeal, children }: LayoutProps) {
+  const { theme, toggleTheme } = useTheme();
+  const isDark = theme === 'dark';
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -42,10 +46,31 @@ export function Layout({ onNewDeal, children }: LayoutProps) {
           ))}
         </nav>
 
-        <button type="button" className="btn btn-primary" onClick={onNewDeal}>
-          <Plus size={16} aria-hidden="true" />
-          New deal
-        </button>
+        <div className="topbar-actions">
+          <button
+            type="button"
+            className="btn btn-secondary theme-toggle"
+            onClick={toggleTheme}
+            title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {isDark ? (
+              <>
+                <Sun size={16} aria-hidden="true" />
+                Light
+              </>
+            ) : (
+              <>
+                <Moon size={16} aria-hidden="true" />
+                Dark
+              </>
+            )}
+          </button>
+
+          <button type="button" className="btn btn-primary" onClick={onNewDeal}>
+            <Plus size={16} aria-hidden="true" />
+            New deal
+          </button>
+        </div>
       </header>
 
       <main>{children}</main>

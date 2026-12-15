@@ -133,4 +133,38 @@ describe('PipelinePage', () => {
     await user.click(screen.getByRole('button', { name: 'Create deal' }));
     await waitFor(() => expect(createDeal).toHaveBeenCalledTimes(1));
   });
+
+  it('applies central CSS tokens to stage column header pills', async () => {
+    vi.spyOn(api.deals, 'list').mockResolvedValue(sampleDeals);
+    vi.spyOn(api.organizations, 'list').mockResolvedValue([]);
+    vi.spyOn(api.contacts, 'list').mockResolvedValue([]);
+
+    const { container } = render(
+      <MemoryRouter>
+        <PipelinePage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('New Deal A')).toBeInTheDocument(),
+    );
+
+    const wonPill = container.querySelector(
+      '[data-stage-column="Won"] .stage-pill',
+    ) as HTMLElement;
+    expect(wonPill.style.background).toBe('var(--won-bg)');
+    expect(wonPill.style.color).toBe('var(--won-text)');
+
+    const negotiationPill = container.querySelector(
+      '[data-stage-column="Negotiation"] .stage-pill',
+    ) as HTMLElement;
+    expect(negotiationPill.style.background).toBe('var(--cerulean-solid)');
+    expect(negotiationPill.style.color).toBe('var(--on-cerulean-solid)');
+
+    const newPill = container.querySelector(
+      '[data-stage-column="New"] .stage-pill',
+    ) as HTMLElement;
+    expect(newPill.style.background).toBe('var(--sea-green)');
+    expect(newPill.style.color).toBe('var(--ink-on-accent)');
+  });
 });

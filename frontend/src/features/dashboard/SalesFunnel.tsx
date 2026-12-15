@@ -11,11 +11,14 @@ const STAGE_STYLE: Record<
   FunnelStage['stage'],
   { fill: string; text: string }
 > = {
-  New: { fill: '#06D6A0', text: '#073B4C' },
-  Qualified: { fill: '#FFC145', text: '#073B4C' },
-  Proposal: { fill: '#F78C6B', text: '#073B4C' },
-  Negotiation: { fill: '#118AB2', text: '#FFFFFF' },
-  Won: { fill: '#073B4C', text: '#FFFFFF' },
+  New: { fill: 'var(--sea-green)', text: 'var(--ink-on-accent)' },
+  Qualified: { fill: 'var(--marigold)', text: 'var(--ink-on-accent)' },
+  Proposal: { fill: 'var(--coral)', text: 'var(--ink-on-accent)' },
+  Negotiation: {
+    fill: 'var(--cerulean-solid)',
+    text: 'var(--on-cerulean-solid)',
+  },
+  Won: { fill: 'var(--won-bg)', text: 'var(--won-text)' },
 };
 
 const BAND_GEOMETRY = [
@@ -112,7 +115,7 @@ export function SalesFunnel({
                     y1={yMid}
                     x2={geom.lineLeftEnd}
                     y2={yMid}
-                    stroke="#D5E2E6"
+                    stroke="var(--funnel-guide)"
                     strokeWidth="1.5"
                   />
                   <line
@@ -120,7 +123,7 @@ export function SalesFunnel({
                     y1={yMid}
                     x2="564"
                     y2={yMid}
-                    stroke="#D5E2E6"
+                    stroke="var(--funnel-guide)"
                     strokeWidth="1.5"
                   />
 
@@ -129,7 +132,7 @@ export function SalesFunnel({
                     x="116"
                     y={yMid - 3}
                     textAnchor="end"
-                    fill="#073B4C"
+                    fill="var(--ink)"
                     fontSize="13.5"
                     fontWeight="600"
                     fontFamily="Instrument Sans, sans-serif"
@@ -140,7 +143,7 @@ export function SalesFunnel({
                     x="116"
                     y={yMid + 12}
                     textAnchor="end"
-                    fill="#6E8C96"
+                    fill="var(--ink-subtle)"
                     fontSize="11"
                     fontFamily="JetBrains Mono, monospace"
                   >
@@ -171,7 +174,7 @@ export function SalesFunnel({
                     x="574"
                     y={yMid - 3}
                     textAnchor="start"
-                    fill="#073B4C"
+                    fill="var(--ink)"
                     fontSize="13.5"
                     fontWeight="600"
                     fontFamily="JetBrains Mono, monospace"
@@ -182,7 +185,7 @@ export function SalesFunnel({
                     x="574"
                     y={yMid + 12}
                     textAnchor="start"
-                    fill="#6E8C96"
+                    fill="var(--ink-subtle)"
                     fontSize="11"
                     fontFamily="Instrument Sans, sans-serif"
                   >

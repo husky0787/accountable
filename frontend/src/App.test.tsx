@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, type DashboardData, type Deal } from './api';
 import App from './App';
+import { THEME_STORAGE_KEY } from './theme';
 
 const emptyDashboard: DashboardData = {
   kpis: {
@@ -84,5 +85,55 @@ describe('App shell', () => {
     await user.click(screen.getByRole('button', { name: 'Create deal' }));
 
     await waitFor(() => expect(createDeal).toHaveBeenCalledTimes(1));
+  });
+
+  it('renders Dark/Light toggle beside New deal and persists across sections', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api.dashboard, 'get').mockResolvedValue(emptyDashboard);
+    vi.spyOn(api.organizations, 'list').mockResolvedValue([]);
+    vi.spyOn(api.contacts, 'list').mockResolvedValue([]);
+    vi.spyOn(api.deals, 'list').mockResolvedValue([]);
+
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Dashboard' }),
+      ).toBeInTheDocument(),
+    );
+
+    expect(document.documentElement.dataset.theme).toBe('light');
+    const darkToggle = screen.getByRole('button', { name: 'Dark' });
+    const newDealBtn = screen.getByRole('button', { name: 'New deal' });
+    expect(darkToggle.parentElement).toBe(newDealBtn.parentElement);
+
+    await user.click(darkToggle);
+
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    expect(screen.getByRole('button', { name: 'Light' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Organizations' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Organizations' }),
+      ).toBeInTheDocument(),
+    );
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(screen.getByRole('button', { name: 'Light' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Pipeline' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Pipeline' }),
+      ).toBeInTheDocument(),
+    );
+    expect(document.documentElement.dataset.theme).toBe('dark');
+
+    await user.click(screen.getByRole('button', { name: 'Light' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+    expect(screen.getByRole('button', { name: 'Dark' })).toBeInTheDocument();
   });
 });
