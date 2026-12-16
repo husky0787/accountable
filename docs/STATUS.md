@@ -7,21 +7,27 @@ The **Accountable Sales CRM** (MVP, quality harness, and light/dark themes) is i
 Run all commands from the repository root (works on Mac, Linux, and Windows):
 
 - **Start the app (backend + frontend together)**:
+
   ```bash
   npm run dev
   ```
+
   Opens the frontend at `http://127.0.0.1:5173` and the FastAPI backend at `http://127.0.0.1:8000`. When the local SQLite database (`backend/accountable.db`) is new or empty, sample data is seeded automatically on startup.
 
 - **Reset the database to sample data**:
+
   ```bash
   npm run seed
   ```
+
   Clears all tables and restores the initial sample dataset (6 organizations, 12 contacts, 18 deals across all 6 stages, and 22 activities with upcoming and overdue follow-ups).
 
 - **Run all tests (backend `pytest` + frontend `vitest` + Playwright E2E, with >=80% unit coverage)**:
+
   ```bash
   npm test
   ```
+
   Uses isolated temporary SQLite databases so your live data in `backend/accountable.db` is never modified, and starts its own backend/frontend servers automatically.
 
 - **Run full harness checks (gitleaks, format, lint & complexity <= 15, typecheck, and `npm test`)**:
@@ -71,3 +77,7 @@ Run all commands from the repository root (works on Mac, Linux, and Windows):
   - Added the `Dark` / `Light` toggle button beside `+ New deal` in [Layout.tsx](../frontend/src/components/Layout.tsx) and wired central CSS tokens across [Badges.tsx](../frontend/src/components/Badges.tsx), [SalesFunnel.tsx](../frontend/src/features/dashboard/SalesFunnel.tsx), [DashboardCharts.tsx](../frontend/src/features/dashboard/DashboardCharts.tsx), [PipelinePage.tsx](../frontend/src/features/pipeline/PipelinePage.tsx), [OrganizationsPage.tsx](../frontend/src/features/organizations/OrganizationsPage.tsx), and [OrganizationDetailPage.tsx](../frontend/src/features/organizations/OrganizationDetailPage.tsx).
   - Added and updated tests across [theme.test.ts](../frontend/src/theme.test.ts), [App.test.tsx](../frontend/src/App.test.tsx), [Badges.test.tsx](../frontend/src/components/Badges.test.tsx), [SalesFunnel.test.tsx](../frontend/src/features/dashboard/SalesFunnel.test.tsx), [PipelinePage.test.tsx](../frontend/src/features/pipeline/PipelinePage.test.tsx), and [e2e/theme.spec.ts](../e2e/theme.spec.ts), and captured seeded screenshots (`dashboard-light.png`, `dashboard-dark.png`, `pipeline-light.png`, `pipeline-dark.png`) in [docs/changes/dark-mode/](changes/dark-mode/).
   - **Verification**: 6 `pytest` suites (12 tests passing, ~90% coverage), 16 `vitest` test files (42 tests passing, ~93.5% coverage), and 7 Playwright E2E specs (7 tests passing, zero console/page errors) pass under `npm run check`.
+- **Project subagents (branch `subagents`)**:
+  - Added [.agents/agents/reviewer.md](../.agents/agents/reviewer.md) (`model: flash`, `subagent: true`, `mainAgent: false`, `commandExecutionPolicy: sandbox`): strictly read-only code and spec reviewer checking branch/commit changes against [REVIEW.md](REVIEW.md), [STANDARDS.md](STANDARDS.md), and [spec.md](spec.md), reporting findings by severity (`Important` and at most five `Nits`).
+  - Enforced read-only command execution on `reviewer` with [.agents/reviewer-hooks.json](../.agents/reviewer-hooks.json) and [scripts/agent-guard-readonly.mjs](../scripts/agent-guard-readonly.mjs) (`readonlyCommandGuardReply` in [scripts/agent-hooks.mjs](../scripts/agent-hooks.mjs), covered by [scripts/agent-hooks.test.mjs](../scripts/agent-hooks.test.mjs)), permitting inspection commands such as `git diff`, `git log`, `git show`, `git grep`, `grep`, `rg`, and read-only PowerShell queries while blocking mutating commands, redirections, and subshells.
+  - Added [.agents/agents/ui-check.md](../.agents/agents/ui-check.md) (`model: flash`, `subagent: true`, `mainAgent: false`): read-only UI and brand checker using the Playwright MCP server (`playwright` in [.agents/mcp_config.json](../.agents/mcp_config.json)) to inspect pages in light and dark modes against the `brand` skill and [spec.md](spec.md), saving screenshots strictly under `.playwright-mcp/`.

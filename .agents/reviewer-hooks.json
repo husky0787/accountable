@@ -1,0 +1,16 @@
+{
+  "guard-readonly": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ../scripts/agent-guard-readonly.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
