@@ -21,6 +21,7 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 
 - Run `npm test` from the repository root to execute all backend unit tests (`pytest` with >=80% coverage), frontend unit tests (`vitest` with >=80% coverage), and Playwright end-to-end tests. It exits non-zero if any suite fails.
 - Run `npm run check` from the repository root to verify secret scanning (`gitleaks`), formatting (`ruff format`, `prettier`), linting & max complexity 15 (`ruff check`, `eslint`), type checking (`ty`, `tsc`), and `npm test` (with >=80% unit test coverage). Use `npm run check:quick` to run the same checks without Playwright end-to-end tests, and `npm run format` to fix formatting.
+- GitHub Actions CI (`.github/workflows/ci.yml`) runs `npm run check:quick` on every push (leaving out Playwright end-to-end tests); run `npm run check` or `npm test` locally to include them.
 - In Playwright E2E tests, scope navigation role queries or pass `{ exact: true }` and wait for the destination heading or URL after SPA navigation clicks so tests don't match outgoing links or records created by earlier specs in the shared test database.
 - For UI changes, also open the running app (`npm run dev`) in a real browser and walk through the active `intent.md`'s visual and interactive success criteria after `npm run check` passes.
 

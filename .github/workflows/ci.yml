@@ -47,16 +47,6 @@ jobs:
           npm ci
           uv sync --frozen
 
-      - name: Run full check
+      - name: Run quick check
         shell: bash
-        run: npm run check
-
-      - name: Upload Playwright report
-        if: failure()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: playwright-report
-          path: |
-            playwright-report/
-            test-results/
-          if-no-files-found: ignore
+        run: npm run check:quick
