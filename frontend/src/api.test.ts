@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api } from './api';
+import { api, configureApiAuth } from './api';
 
 describe('api client', () => {
   afterEach(() => {
+    configureApiAuth({ getAccessToken: null, onUnauthorized: null });
     vi.restoreAllMocks();
   });
 
@@ -12,6 +13,12 @@ describe('api client', () => {
       json: async () => [],
     });
     vi.stubGlobal('fetch', fetchMock);
+
+    await api.auth.config();
+    await api.auth.testLogin({
+      email: 'alex@example.com',
+      display_name: 'Alex Chen',
+    });
 
     await api.dashboard.get();
     await api.organizations.list({
@@ -46,6 +53,14 @@ describe('api client', () => {
     await api.activities.delete(4);
 
     expect(fetchMock).toHaveBeenCalledWith(
+      '/api/auth/config',
+      expect.any(Object),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/auth/test-login',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
       '/api/organizations?search=North&sort_by=name&sort_dir=asc',
       expect.any(Object),
     );
@@ -61,6 +76,45 @@ describe('api client', () => {
       '/api/deals/3/move',
       expect.objectContaining({ method: 'PATCH' }),
     );
+  });
+
+  it('attaches Bearer token on protected calls and notifies on 401', async () => {
+    const onUnauthorized = vi.fn();
+    configureApiAuth({
+      getAccessToken: () => 'unit-test-token',
+      onUnauthorized,
+    });
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'ok' }) })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          mode: 'test',
+          supabase_url: null,
+          supabase_publishable_key: null,
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        json: async () => ({ detail: 'Invalid or expired token' }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await api.dashboard.get();
+    const firstHeaders = fetchMock.mock.calls[0][1].headers as Headers;
+    expect(firstHeaders.get('Authorization')).toBe('Bearer unit-test-token');
+
+    await api.auth.config();
+    const configHeaders = fetchMock.mock.calls[1][1].headers as Headers;
+    expect(configHeaders.get('Authorization')).toBeNull();
+
+    await expect(api.organizations.list()).rejects.toThrow(
+      'Invalid or expired token',
+    );
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('extracts string, validation array, and fallback error details', async () => {

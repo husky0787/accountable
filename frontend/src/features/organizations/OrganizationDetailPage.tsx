@@ -57,6 +57,14 @@ function OrganizationAccountCard({ org }: { org: OrganizationDetail }) {
           <span className="meta-label">Deals</span>
           <span className="meta-value mono">{org.deals_count}</span>
         </div>
+        <div className="meta-row">
+          <span className="meta-label">Added by</span>
+          <span className="meta-value">{org.created_by}</span>
+        </div>
+        <div className="meta-row">
+          <span className="meta-label">Last updated by</span>
+          <span className="meta-value">{org.updated_by}</span>
+        </div>
       </div>
       {org.notes && (
         <div className="panel-soft" style={{ marginTop: 16 }}>

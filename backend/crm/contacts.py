@@ -3,19 +3,32 @@ from __future__ import annotations
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import and_, asc, delete, desc, func, insert, or_, select, update
 
+from backend.auth import CurrentUser, get_current_user
 from backend.crm.activities import serialize_activity
-from backend.db import activities, contacts, deals, organizations, utcnow
+from backend.db import (
+    activities,
+    case_insensitive_contains,
+    contacts,
+    deals,
+    inserted_id,
+    organizations,
+    utcnow,
+)
 
 CONTACT_STATUSES = ("lead", "qualified", "customer")
 OPEN_STAGES = ("New", "Qualified", "Proposal", "Negotiation")
 
 ContactStatus = Literal["lead", "qualified", "customer"]
 
-router = APIRouter(prefix="/api/contacts", tags=["contacts"])
+router = APIRouter(
+    prefix="/api/contacts",
+    tags=["contacts"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 class ContactCreate(BaseModel):
@@ -74,6 +87,8 @@ def _serialize_contact(
         "deals_count": int(deals_count),
         "activities_count": int(activities_count),
         "sole_activities_count": int(sole_activities_count),
+        "created_by": row["created_by"],
+        "updated_by": row["updated_by"],
         "created_at": row["created_at"].isoformat(),
         "updated_at": row["updated_at"].isoformat(),
     }
@@ -136,14 +151,14 @@ def list_contacts(
         stmt = stmt.where(contacts.c.status == status_filter.strip().lower())
 
     if search and search.strip():
-        pattern = f"%{search.strip()}%"
+        term = search.strip()
         stmt = stmt.where(
             or_(
-                contacts.c.name.ilike(pattern),
-                contacts.c.email.ilike(pattern),
-                contacts.c.phone.ilike(pattern),
-                contacts.c.job_title.ilike(pattern),
-                organizations.c.name.ilike(pattern),
+                case_insensitive_contains(contacts.c.name, term),
+                case_insensitive_contains(contacts.c.email, term),
+                case_insensitive_contains(contacts.c.phone, term),
+                case_insensitive_contains(contacts.c.job_title, term),
+                case_insensitive_contains(organizations.c.name, term),
             )
         )
 
@@ -176,9 +191,12 @@ def list_contacts(
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_contact(payload: ContactCreate, request: Request) -> dict:
+def create_contact(
+    payload: ContactCreate, request: Request, current_user: CurrentUser
+) -> dict:
     engine = request.app.state.engine
     now = utcnow()
+    actor = current_user.display_name
     with engine.begin() as conn:
         org_name: str | None = None
         if payload.organization_id is not None:
@@ -203,11 +221,13 @@ def create_contact(payload: ContactCreate, request: Request) -> dict:
                 job_title=payload.job_title.strip() if payload.job_title else None,
                 organization_id=payload.organization_id,
                 status=payload.status,
+                created_by=actor,
+                updated_by=actor,
                 created_at=now,
                 updated_at=now,
             )
         )
-        contact_id = int(res.inserted_primary_key[0])
+        contact_id = inserted_id(res)
         row = (
             conn.execute(select(contacts).where(contacts.c.id == contact_id))
             .mappings()
@@ -308,6 +328,8 @@ def get_contact(contact_id: int, request: Request) -> dict:
                 and d["close_date"] < today
             ),
             "position": int(d["position"]),
+            "created_by": d["created_by"],
+            "updated_by": d["updated_by"],
         }
         for d in linked_deals
     ]
@@ -323,7 +345,12 @@ def get_contact(contact_id: int, request: Request) -> dict:
 
 
 @router.put("/{contact_id}")
-def update_contact(contact_id: int, payload: ContactUpdate, request: Request) -> dict:
+def update_contact(
+    contact_id: int,
+    payload: ContactUpdate,
+    request: Request,
+    current_user: CurrentUser,
+) -> dict:
     engine = request.app.state.engine
     now = utcnow()
     with engine.begin() as conn:
@@ -336,7 +363,7 @@ def update_contact(contact_id: int, payload: ContactUpdate, request: Request) ->
             raise HTTPException(status_code=404, detail="Contact not found")
 
         fields = payload.model_fields_set
-        values: dict = {"updated_at": now}
+        values: dict = {"updated_at": now, "updated_by": current_user.display_name}
         if "name" in fields and payload.name is not None:
             values["name"] = payload.name
         if "email" in fields:

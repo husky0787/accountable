@@ -1,0 +1,224 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from pytest import MonkeyPatch
+from sqlalchemy import (
+    Column,
+    DateTime,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    insert,
+    inspect,
+    select,
+)
+
+from backend.config import get_settings, load_env_if_allowed
+from backend.db import (
+    SAMPLE_DATA_ACTOR,
+    case_insensitive_contains,
+    case_insensitive_sort_key,
+    create_db_engine,
+    get_database_url,
+    normalize_database_url,
+    organizations,
+    run_migrations,
+    utcnow,
+)
+
+
+def test_run_migrations_creates_schema_and_is_idempotent(tmp_path: Path) -> None:
+    db_file = tmp_path / "fresh.db"
+    engine = create_db_engine(f"sqlite:///{db_file.as_posix()}")
+    try:
+        run_migrations(engine)
+        run_migrations(engine)
+
+        inspector = inspect(engine)
+        tables = set(inspector.get_table_names())
+        assert {
+            "organizations",
+            "contacts",
+            "deals",
+            "activities",
+            "alembic_version",
+        } <= tables
+        for table_name in ("organizations", "contacts", "deals", "activities"):
+            columns = {col["name"] for col in inspector.get_columns(table_name)}
+            assert {"created_by", "updated_by"} <= columns
+    finally:
+        engine.dispose()
+
+
+def test_upgrade_from_0001_to_0002_preserves_rows_with_sample_data_actor(
+    tmp_path: Path,
+) -> None:
+    db_file = tmp_path / "upgrade.db"
+    engine = create_db_engine(f"sqlite:///{db_file.as_posix()}")
+    try:
+        run_migrations(engine, target="0001_initial_schema")
+        legacy_meta = MetaData()
+        legacy_orgs = Table(
+            "organizations",
+            legacy_meta,
+            Column("id", Integer, primary_key=True),
+            Column("name", String(200), nullable=False),
+            Column("created_at", DateTime, nullable=False),
+            Column("updated_at", DateTime, nullable=False),
+        )
+        now = utcnow()
+        with engine.begin() as conn:
+            conn.execute(
+                insert(legacy_orgs).values(
+                    name="Legacy Co", created_at=now, updated_at=now
+                )
+            )
+
+        run_migrations(engine, target="head")
+
+        with engine.connect() as conn:
+            row = conn.execute(select(organizations)).mappings().one()
+            assert row["name"] == "Legacy Co"
+            assert row["created_by"] == SAMPLE_DATA_ACTOR
+            assert row["updated_by"] == SAMPLE_DATA_ACTOR
+    finally:
+        engine.dispose()
+
+
+def test_database_url_normalization_and_precedence(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    assert (
+        normalize_database_url("postgres://user:pass@host:5432/db")
+        == "postgresql+psycopg://user:pass@host:5432/db"
+    )
+    assert (
+        normalize_database_url("postgresql://user:pass@host:5432/db")
+        == "postgresql+psycopg://user:pass@host:5432/db"
+    )
+    assert (
+        normalize_database_url("postgresql+psycopg://user:pass@host:5432/db")
+        == "postgresql+psycopg://user:pass@host:5432/db"
+    )
+
+    sqlite_path = tmp_path / "override.db"
+    monkeypatch.setenv("ACCOUNTABLE_DB_PATH", str(sqlite_path))
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@host:5432/db")
+    assert get_database_url() == f"sqlite:///{sqlite_path.resolve().as_posix()}"
+
+    monkeypatch.delenv("ACCOUNTABLE_DB_PATH")
+    assert get_database_url() == "postgresql+psycopg://user:pass@host:5432/db"
+
+
+def test_config_ignores_dotenv_when_isolated(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    fake_env = tmp_path / "sample.env"
+    fake_env.write_text(
+        "SUPABASE_URL=https://example-project.supabase.co\n"
+        "SUPABASE_PUBLISHABLE_KEY=sb_publishable_fake\n",
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_PUBLISHABLE_KEY", raising=False)
+    monkeypatch.setenv("ACCOUNTABLE_IGNORE_DOTENV", "1")
+    monkeypatch.delenv("ACCOUNTABLE_TEST_AUTH", raising=False)
+
+    assert load_env_if_allowed(fake_env) is False
+    settings = get_settings(load_dotenv_file=False)
+    assert settings.supabase_url is None
+    assert settings.supabase_publishable_key is None
+
+    monkeypatch.delenv("ACCOUNTABLE_IGNORE_DOTENV")
+    assert load_env_if_allowed(fake_env) is True
+    loaded = get_settings(load_dotenv_file=False)
+    assert loaded.supabase_url == "https://example-project.supabase.co"
+    assert loaded.supabase_publishable_key == "sb_publishable_fake"
+
+
+def test_case_insensitive_contains_handles_unicode_and_wildcards(
+    tmp_path: Path,
+) -> None:
+    db_file = tmp_path / "search_helpers.db"
+    engine = create_db_engine(f"sqlite:///{db_file.as_posix()}")
+    try:
+        run_migrations(engine)
+        now = utcnow()
+        names = ["Café Delta", "100% Growth", "alpha_beta", "Plain Corp", "Beta\\One"]
+        with engine.begin() as conn:
+            for name in names:
+                conn.execute(
+                    insert(organizations).values(
+                        name=name,
+                        created_by=SAMPLE_DATA_ACTOR,
+                        updated_by=SAMPLE_DATA_ACTOR,
+                        created_at=now,
+                        updated_at=now,
+                    )
+                )
+
+        with engine.connect() as conn:
+            unicode_hits = (
+                conn.execute(
+                    select(organizations.c.name).where(
+                        case_insensitive_contains(organizations.c.name, "CAFÉ")
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert unicode_hits == ["Café Delta"]
+
+            percent_hits = (
+                conn.execute(
+                    select(organizations.c.name).where(
+                        case_insensitive_contains(organizations.c.name, "%")
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert percent_hits == ["100% Growth"]
+
+            underscore_hits = (
+                conn.execute(
+                    select(organizations.c.name).where(
+                        case_insensitive_contains(organizations.c.name, "_")
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert underscore_hits == ["alpha_beta"]
+
+            backslash_hits = (
+                conn.execute(
+                    select(organizations.c.name).where(
+                        case_insensitive_contains(organizations.c.name, "\\")
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert backslash_hits == ["Beta\\One"]
+
+            sorted_names = (
+                conn.execute(
+                    select(organizations.c.name).order_by(
+                        case_insensitive_sort_key(organizations.c.name)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert sorted_names == [
+                "100% Growth",
+                "alpha_beta",
+                "Beta\\One",
+                "Café Delta",
+                "Plain Corp",
+            ]
+    finally:
+        engine.dispose()

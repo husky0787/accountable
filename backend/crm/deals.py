@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import (
     Connection,
@@ -18,8 +18,17 @@ from sqlalchemy import (
     update,
 )
 
+from backend.auth import CurrentUser, get_current_user
 from backend.crm.activities import log_stage_change, serialize_activity
-from backend.db import activities, contacts, deals, inserted_id, organizations, utcnow
+from backend.db import (
+    activities,
+    case_insensitive_contains,
+    contacts,
+    deals,
+    inserted_id,
+    organizations,
+    utcnow,
+)
 
 DEAL_STAGES = ("New", "Qualified", "Proposal", "Negotiation", "Won", "Lost")
 OPEN_STAGES = ("New", "Qualified", "Proposal", "Negotiation")
@@ -34,7 +43,11 @@ STAGE_DEFAULT_PROBABILITIES: dict[str, int] = {
 
 DealStage = Literal["New", "Qualified", "Proposal", "Negotiation", "Won", "Lost"]
 
-router = APIRouter(prefix="/api/deals", tags=["deals"])
+router = APIRouter(
+    prefix="/api/deals",
+    tags=["deals"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 class DealCreate(BaseModel):
@@ -113,6 +126,8 @@ def _serialize_deal(
         "position": int(row["position"]),
         "activities_count": int(activities_count),
         "sole_activities_count": int(sole_activities_count),
+        "created_by": row["created_by"],
+        "updated_by": row["updated_by"],
         "created_at": row["created_at"].isoformat(),
         "updated_at": row["updated_at"].isoformat(),
     }
@@ -237,13 +252,13 @@ def list_deals(
         stmt = stmt.where(deals.c.stage == stage)
 
     if search and search.strip():
-        pattern = f"%{search.strip()}%"
+        term = search.strip()
         stmt = stmt.where(
             or_(
-                deals.c.name.ilike(pattern),
-                organizations.c.name.ilike(pattern),
-                contacts.c.name.ilike(pattern),
-                deals.c.stage.ilike(pattern),
+                case_insensitive_contains(deals.c.name, term),
+                case_insensitive_contains(organizations.c.name, term),
+                case_insensitive_contains(contacts.c.name, term),
+                case_insensitive_contains(deals.c.stage, term),
             )
         )
 
@@ -278,9 +293,12 @@ def list_deals(
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_deal(payload: DealCreate, request: Request) -> dict:
+def create_deal(
+    payload: DealCreate, request: Request, current_user: CurrentUser
+) -> dict:
     engine = request.app.state.engine
     now = utcnow()
+    actor = current_user.display_name
     probability = (
         payload.probability
         if payload.probability is not None
@@ -302,6 +320,8 @@ def create_deal(payload: DealCreate, request: Request) -> dict:
                 probability=int(probability),
                 close_date=payload.close_date,
                 position=position,
+                created_by=actor,
+                updated_by=actor,
                 created_at=now,
                 updated_at=now,
             )
@@ -390,9 +410,15 @@ def get_deal(deal_id: int, request: Request) -> dict:
 
 
 @router.put("/{deal_id}")
-def update_deal(deal_id: int, payload: DealUpdate, request: Request) -> dict:
+def update_deal(
+    deal_id: int,
+    payload: DealUpdate,
+    request: Request,
+    current_user: CurrentUser,
+) -> dict:
     engine = request.app.state.engine
     now = utcnow()
+    actor = current_user.display_name
     with engine.begin() as conn:
         existing = (
             conn.execute(select(deals).where(deals.c.id == deal_id)).mappings().first()
@@ -401,7 +427,7 @@ def update_deal(deal_id: int, payload: DealUpdate, request: Request) -> dict:
             raise HTTPException(status_code=404, detail="Deal not found")
 
         fields = payload.model_fields_set
-        values: dict = {"updated_at": now}
+        values: dict = {"updated_at": now, "updated_by": actor}
 
         if "name" in fields and payload.name is not None:
             values["name"] = payload.name
@@ -458,6 +484,7 @@ def update_deal(deal_id: int, payload: DealUpdate, request: Request) -> dict:
                 contact_id=contact_id,
                 old_stage=old_stage,
                 new_stage=new_stage,
+                actor=actor,
             )
         else:
             if "probability" in fields and payload.probability is not None:
@@ -470,9 +497,15 @@ def update_deal(deal_id: int, payload: DealUpdate, request: Request) -> dict:
 
 
 @router.patch("/{deal_id}/move")
-def move_deal(deal_id: int, payload: DealMove, request: Request) -> dict:
+def move_deal(
+    deal_id: int,
+    payload: DealMove,
+    request: Request,
+    current_user: CurrentUser,
+) -> dict:
     engine = request.app.state.engine
     now = utcnow()
+    actor = current_user.display_name
     with engine.begin() as conn:
         existing = (
             conn.execute(select(deals).where(deals.c.id == deal_id)).mappings().first()
@@ -491,7 +524,9 @@ def move_deal(deal_id: int, payload: DealMove, request: Request) -> dict:
             ordered.insert(target_idx, deal_id)
             _reindex_stage(conn, ordered)
             conn.execute(
-                update(deals).where(deals.c.id == deal_id).values(updated_at=now)
+                update(deals)
+                .where(deals.c.id == deal_id)
+                .values(updated_at=now, updated_by=actor)
             )
         else:
             old_ordered = [
@@ -508,6 +543,7 @@ def move_deal(deal_id: int, payload: DealMove, request: Request) -> dict:
                 "probability": STAGE_DEFAULT_PROBABILITIES[new_stage],
                 "position": target_idx,
                 "updated_at": now,
+                "updated_by": actor,
             }
             if new_stage in ("Won", "Lost") and (
                 existing["close_date"] is None or existing["close_date"] > date.today()
@@ -526,6 +562,7 @@ def move_deal(deal_id: int, payload: DealMove, request: Request) -> dict:
                 contact_id=existing["contact_id"],
                 old_stage=old_stage,
                 new_stage=new_stage,
+                actor=actor,
             )
 
         moved = _fetch_enriched_deal(conn, deal_id)

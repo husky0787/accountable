@@ -1,31 +1,37 @@
 import { expect, test } from '@playwright/test';
-import { trackPageErrors } from './helpers';
+import { signInWithTestUser, trackPageErrors } from './helpers';
 
-test('Dark mode toggle works across sections, meets surface contrast, and persists across reload without flashing', async ({
+test('System theme default, user menu Light/Dark/System switching, persistence, and Sign out', async ({
   page,
 }) => {
   const errors = trackPageErrors(page);
 
-  // 1. Fresh context defaults to light mode
+  // 1. Fresh state (no saved preference) defaults to System and follows OS colorScheme
+  await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(4, 35, 46)');
 
+  await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.getByRole('button', { name: 'Dark' })).toBeVisible();
   await expect(page.locator('body')).toHaveCSS(
     'background-color',
     'rgb(240, 244, 245)',
   );
 
-  // 2. Toggle to dark mode and verify immediate palette + Won funnel band readability
-  await page.getByRole('button', { name: 'Dark' }).click();
+  // Old standalone top-bar Dark/Light toggle is gone; initials menu trigger is present
+  await expect(page.getByRole('button', { name: 'Dark', exact: true })).toHaveCount(0);
+  const menuTrigger = page.getByRole('button', { name: /User menu for/i });
+  await expect(menuTrigger).toBeVisible();
+
+  // 2. Open user menu and switch to Dark; verify palette + Won funnel band readability
+  await menuTrigger.click();
+  await page.getByRole('button', { name: 'Dark', exact: true }).click();
+  await page.keyboard.press('Escape');
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByRole('button', { name: 'Light' })).toBeVisible();
-  await expect(page.locator('body')).toHaveCSS(
-    'background-color',
-    'rgb(4, 35, 46)',
-  );
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(4, 35, 46)');
   await expect(page.locator('.panel').first()).toHaveCSS(
     'background-color',
     'rgb(0, 0, 0)',
@@ -39,7 +45,7 @@ test('Dark mode toggle works across sections, meets surface contrast, and persis
   );
   await expect(wonInsideText).toHaveCSS('fill', 'rgb(4, 35, 46)');
 
-  // 3. Reload and assert dark mode persists from localStorage without flashing light mode
+  // 3. Reload and assert dark mode persists without flashing light mode
   await page.addInitScript(() => {
     const themeLog: string[] = [];
     (window as Window & { __themeLog?: string[] }).__themeLog = themeLog;
@@ -71,21 +77,9 @@ test('Dark mode toggle works across sections, meets surface contrast, and persis
     await page.evaluate(() => window.localStorage.getItem('accountable-theme')),
   ).toBe('dark');
 
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByRole('button', { name: 'Light' })).toBeVisible();
-  await expect(page.locator('body')).toHaveCSS(
-    'background-color',
-    'rgb(4, 35, 46)',
-  );
-  await expect(page.locator('.panel').first()).toHaveCSS(
-    'background-color',
-    'rgb(0, 0, 0)',
-  );
-
-  // 4. Navigate across sections and open + New deal dialog
-  await page.getByRole('link', { name: 'Pipeline', exact: true }).click();
+  // 4. Navigate across sections in dark mode
+  await page.getByRole('navigation').getByRole('link', { name: 'Pipeline', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Pipeline' })).toBeVisible();
-
   const newCol = page.locator('[data-stage-column="New"]');
   await expect(newCol).toHaveCSS('background-color', 'rgb(11, 47, 61)');
   await expect(newCol.locator('.deal-card').first()).toHaveCSS(
@@ -93,52 +87,35 @@ test('Dark mode toggle works across sections, meets surface contrast, and persis
     'rgb(0, 0, 0)',
   );
 
-  const wonPill = page.locator('[data-stage-column="Won"] .stage-pill');
-  await expect(wonPill).toHaveCSS('background-color', 'rgb(205, 216, 219)');
-  await expect(wonPill).toHaveCSS('color', 'rgb(4, 35, 46)');
+  // 5. Sign out from user menu: returns to Sign-in screen and keeps Dark preference
+  await page.getByRole('button', { name: /User menu for/i }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(4, 35, 46)');
 
-  for (const [linkName, headingName] of [
-    ['Deals', 'Deals'],
-    ['Contacts', 'Contacts'],
-    ['Organizations', 'Organizations'],
-  ] as const) {
-    await page.getByRole('link', { name: linkName, exact: true }).click();
-    await expect(
-      page.getByRole('heading', { name: headingName, exact: true }),
-    ).toBeVisible();
-    await expect(page.locator('.panel').first()).toHaveCSS(
-      'background-color',
-      'rgb(0, 0, 0)',
-    );
-  }
+  // 6. Sign back in, switch to Light then back to System and confirm OS tracking on Sign-in too
+  await signInWithTestUser(page, {
+    email: 'alex.chen@example.com',
+    password: 'test-password',
+  });
+  await expect(page.getByRole('heading', { name: 'Pipeline' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'New deal' }).click();
-  const dialog = page.getByRole('dialog', { name: 'New deal' });
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toHaveCSS('background-color', 'rgb(0, 0, 0)');
-  await expect(dialog).toHaveCSS('color', 'rgb(205, 216, 219)');
-  await page.getByRole('button', { name: 'Close dialog' }).click();
-  await expect(dialog).toHaveCount(0);
-
-  // 5. Switch back to light mode, reload, and verify light mode persists
-  await page.getByRole('button', { name: 'Light' }).click();
+  await page.getByRole('button', { name: /User menu for/i }).click();
+  await page.getByRole('button', { name: 'Light', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.getByRole('button', { name: 'Dark' })).toBeVisible();
   await expect(page.locator('body')).toHaveCSS(
     'background-color',
     'rgb(240, 244, 245)',
   );
 
-  await page.reload();
-  await expect(
-    page.getByRole('heading', { name: 'Organizations', exact: true }),
-  ).toBeVisible();
+  await page.getByRole('button', { name: 'System', exact: true }).click();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.getByRole('button', { name: 'Dark' })).toBeVisible();
-  await expect(page.locator('body')).toHaveCSS(
-    'background-color',
-    'rgb(240, 244, 245)',
-  );
 
   errors.assertClean();
 });

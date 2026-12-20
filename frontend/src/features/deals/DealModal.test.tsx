@@ -51,6 +51,8 @@ describe('DealModal', () => {
       close_date: '2026-08-01',
       is_overdue: false,
       position: 0,
+      created_by: 'Sample data',
+      updated_by: 'Sample data',
     };
 
     render(

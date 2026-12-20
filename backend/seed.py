@@ -7,13 +7,14 @@ from typing import Any
 from sqlalchemy import Connection, Engine, delete, func, insert, select
 
 from backend.db import (
+    SAMPLE_DATA_ACTOR,
     activities,
     contacts,
     create_db_engine,
     deals,
-    init_db,
     inserted_id,
     organizations,
+    run_migrations,
     utcnow,
 )
 
@@ -106,7 +107,13 @@ def _insert_sample_data(conn: Connection) -> None:
 
     org_ids: dict[str, int] = {}
     for row in org_rows:
-        res = conn.execute(insert(organizations).values(**row))
+        res = conn.execute(
+            insert(organizations).values(
+                **row,
+                created_by=SAMPLE_DATA_ACTOR,
+                updated_by=SAMPLE_DATA_ACTOR,
+            )
+        )
         org_ids[str(row["name"])] = inserted_id(res)
 
     contact_rows: list[dict[str, Any]] = [
@@ -234,7 +241,13 @@ def _insert_sample_data(conn: Connection) -> None:
 
     contact_ids: dict[str, int] = {}
     for row in contact_rows:
-        res = conn.execute(insert(contacts).values(**row))
+        res = conn.execute(
+            insert(contacts).values(
+                **row,
+                created_by=SAMPLE_DATA_ACTOR,
+                updated_by=SAMPLE_DATA_ACTOR,
+            )
+        )
         contact_ids[str(row["name"])] = inserted_id(res)
 
     deal_rows: list[dict[str, Any]] = [
@@ -466,7 +479,13 @@ def _insert_sample_data(conn: Connection) -> None:
 
     deal_ids: dict[str, int] = {}
     for row in deal_rows:
-        res = conn.execute(insert(deals).values(**row))
+        res = conn.execute(
+            insert(deals).values(
+                **row,
+                created_by=SAMPLE_DATA_ACTOR,
+                updated_by=SAMPLE_DATA_ACTOR,
+            )
+        )
         deal_ids[str(row["name"])] = inserted_id(res)
 
     activity_rows: list[dict[str, Any]] = [
@@ -721,6 +740,8 @@ def _insert_sample_data(conn: Connection) -> None:
         conn.execute(
             insert(activities).values(
                 **row,
+                created_by=SAMPLE_DATA_ACTOR,
+                updated_by=SAMPLE_DATA_ACTOR,
                 created_at=ts,
                 updated_at=ts,
             )
@@ -729,7 +750,7 @@ def _insert_sample_data(conn: Connection) -> None:
 
 def seed_if_empty(engine: Engine) -> bool:
     """Seed the database if all CRM tables are empty. Returns True if seeded."""
-    init_db(engine)
+    run_migrations(engine)
     if not _is_database_empty(engine):
         return False
     with engine.begin() as conn:
@@ -739,7 +760,7 @@ def seed_if_empty(engine: Engine) -> bool:
 
 def reset_and_seed(engine: Engine) -> None:
     """Clear all CRM tables and insert the initial sample dataset atomically."""
-    init_db(engine)
+    run_migrations(engine)
     with engine.begin() as conn:
         conn.execute(delete(activities))
         conn.execute(delete(deals))

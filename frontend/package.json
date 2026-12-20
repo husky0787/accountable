@@ -20,6 +20,7 @@
     "@fontsource/instrument-sans": "^5.2.5",
     "@fontsource/instrument-serif": "^5.2.5",
     "@fontsource/jetbrains-mono": "^5.2.5",
+    "@supabase/supabase-js": "^2.120.1",
     "@tanstack/react-table": "^8.21.2",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",

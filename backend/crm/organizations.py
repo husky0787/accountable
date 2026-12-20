@@ -3,15 +3,27 @@ from __future__ import annotations
 from datetime import date
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import asc, delete, desc, func, insert, or_, select, update
 
-from backend.db import contacts, deals, organizations, utcnow
+from backend.auth import CurrentUser, get_current_user
+from backend.db import (
+    case_insensitive_contains,
+    contacts,
+    deals,
+    inserted_id,
+    organizations,
+    utcnow,
+)
 
 OPEN_STAGES = ("New", "Qualified", "Proposal", "Negotiation")
 
-router = APIRouter(prefix="/api/organizations", tags=["organizations"])
+router = APIRouter(
+    prefix="/api/organizations",
+    tags=["organizations"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 def _validate_website(value: str | None) -> str | None:
@@ -77,6 +89,8 @@ def _serialize_org(row: dict, *, contacts_count: int = 0, deals_count: int = 0) 
         "notes": row["notes"],
         "contacts_count": int(contacts_count),
         "deals_count": int(deals_count),
+        "created_by": row["created_by"],
+        "updated_by": row["updated_by"],
         "created_at": row["created_at"].isoformat(),
         "updated_at": row["updated_at"].isoformat(),
     }
@@ -120,13 +134,13 @@ def list_organizations(
     )
 
     if search and search.strip():
-        pattern = f"%{search.strip()}%"
+        term = search.strip()
         stmt = stmt.where(
             or_(
-                organizations.c.name.ilike(pattern),
-                organizations.c.industry.ilike(pattern),
-                organizations.c.website.ilike(pattern),
-                organizations.c.notes.ilike(pattern),
+                case_insensitive_contains(organizations.c.name, term),
+                case_insensitive_contains(organizations.c.industry, term),
+                case_insensitive_contains(organizations.c.website, term),
+                case_insensitive_contains(organizations.c.notes, term),
             )
         )
 
@@ -157,9 +171,12 @@ def list_organizations(
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_organization(payload: OrganizationCreate, request: Request) -> dict:
+def create_organization(
+    payload: OrganizationCreate, request: Request, current_user: CurrentUser
+) -> dict:
     engine = request.app.state.engine
     now = utcnow()
+    actor = current_user.display_name
     with engine.begin() as conn:
         res = conn.execute(
             insert(organizations).values(
@@ -167,11 +184,13 @@ def create_organization(payload: OrganizationCreate, request: Request) -> dict:
                 website=payload.website.strip() if payload.website else None,
                 industry=payload.industry.strip() if payload.industry else None,
                 notes=payload.notes.strip() if payload.notes else None,
+                created_by=actor,
+                updated_by=actor,
                 created_at=now,
                 updated_at=now,
             )
         )
-        org_id = int(res.inserted_primary_key[0])
+        org_id = inserted_id(res)
         row = (
             conn.execute(select(organizations).where(organizations.c.id == org_id))
             .mappings()
@@ -231,6 +250,8 @@ def get_organization(org_id: int, request: Request) -> dict:
             "organization_id": c["organization_id"],
             "organization_name": org_row["name"],
             "status": c["status"],
+            "created_by": c["created_by"],
+            "updated_by": c["updated_by"],
             "created_at": c["created_at"].isoformat(),
             "updated_at": c["updated_at"].isoformat(),
         }
@@ -257,6 +278,8 @@ def get_organization(org_id: int, request: Request) -> dict:
                 and d["close_date"] < today
             ),
             "position": int(d["position"]),
+            "created_by": d["created_by"],
+            "updated_by": d["updated_by"],
         }
         for d in linked_deals
     ]
@@ -265,7 +288,10 @@ def get_organization(org_id: int, request: Request) -> dict:
 
 @router.put("/{org_id}")
 def update_organization(
-    org_id: int, payload: OrganizationUpdate, request: Request
+    org_id: int,
+    payload: OrganizationUpdate,
+    request: Request,
+    current_user: CurrentUser,
 ) -> dict:
     engine = request.app.state.engine
     now = utcnow()
@@ -279,7 +305,7 @@ def update_organization(
             raise HTTPException(status_code=404, detail="Organization not found")
 
         fields = payload.model_fields_set
-        values: dict = {"updated_at": now}
+        values: dict = {"updated_at": now, "updated_by": current_user.display_name}
         if "name" in fields and payload.name is not None:
             values["name"] = payload.name
         if "website" in fields:

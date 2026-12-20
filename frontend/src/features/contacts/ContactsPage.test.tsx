@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,8 @@ const mockContacts: Contact[] = [
     organization_id: null,
     organization_name: null,
     status: 'lead',
+    created_by: 'Sample data',
+    updated_by: 'Sample data',
     created_at: '2026-01-01T00:00:00',
     updated_at: '2026-01-01T00:00:00',
   },
@@ -27,6 +29,8 @@ const mockContacts: Contact[] = [
     organization_id: null,
     organization_name: null,
     status: 'qualified',
+    created_by: 'Sample data',
+    updated_by: 'Sample data',
     created_at: '2026-01-01T00:00:00',
     updated_at: '2026-01-01T00:00:00',
   },
@@ -39,6 +43,8 @@ const mockContacts: Contact[] = [
     organization_id: null,
     organization_name: null,
     status: 'customer',
+    created_by: 'Sample data',
+    updated_by: 'Sample data',
     created_at: '2026-01-01T00:00:00',
     updated_at: '2026-01-01T00:00:00',
   },
@@ -72,16 +78,9 @@ describe('ContactsPage', () => {
     expect(screen.getByText('Qualified Person')).toBeInTheDocument();
   });
 
-  it('validates, creates, edits, and deletes contacts', async () => {
+  it('validates and creates contacts', async () => {
     const user = userEvent.setup();
-    vi.spyOn(api.contacts, 'list').mockResolvedValue([
-      {
-        ...mockContacts[0],
-        deals_count: 1,
-        activities_count: 2,
-        sole_activities_count: 1,
-      },
-    ]);
+    vi.spyOn(api.contacts, 'list').mockResolvedValue([mockContacts[0]]);
     vi.spyOn(api.organizations, 'list').mockResolvedValue([
       {
         id: 7,
@@ -91,6 +90,8 @@ describe('ContactsPage', () => {
         notes: null,
         contacts_count: 1,
         deals_count: 0,
+        created_by: 'Sample data',
+        updated_by: 'Sample data',
         created_at: '2026-01-01T00:00:00',
         updated_at: '2026-01-01T00:00:00',
       },
@@ -98,6 +99,50 @@ describe('ContactsPage', () => {
     const createContact = vi
       .spyOn(api.contacts, 'create')
       .mockResolvedValue(mockContacts[0]);
+
+    render(
+      <MemoryRouter>
+        <ContactsPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('Lead Person')).toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'New contact' }));
+    await user.click(screen.getByRole('button', { name: 'Create contact' }));
+    expect(screen.getByText('Contact name is required.')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Full name'), {
+      target: { value: 'New Lead' },
+    });
+    await user.selectOptions(screen.getByLabelText('Status'), 'qualified');
+    await user.selectOptions(screen.getByLabelText('Organization'), '7');
+    fireEvent.change(screen.getByLabelText('Job title'), {
+      target: { value: 'Director' },
+    });
+    fireEvent.change(screen.getByLabelText('Phone'), {
+      target: { value: '555-0101' },
+    });
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: 'new@example.com' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Create contact' }));
+    await waitFor(() => expect(createContact).toHaveBeenCalledTimes(1));
+  });
+
+  it('edits and deletes contacts with impact counts', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api.contacts, 'list').mockResolvedValue([
+      {
+        ...mockContacts[0],
+        deals_count: 1,
+        activities_count: 2,
+        sole_activities_count: 1,
+      },
+    ]);
+    vi.spyOn(api.organizations, 'list').mockResolvedValue([]);
     const updateContact = vi
       .spyOn(api.contacts, 'update')
       .mockResolvedValue(mockContacts[0]);
@@ -118,19 +163,6 @@ describe('ContactsPage', () => {
     await waitFor(() =>
       expect(screen.getByText('Lead Person')).toBeInTheDocument(),
     );
-
-    await user.click(screen.getByRole('button', { name: 'New contact' }));
-    await user.click(screen.getByRole('button', { name: 'Create contact' }));
-    expect(screen.getByText('Contact name is required.')).toBeInTheDocument();
-
-    await user.type(screen.getByLabelText('Full name'), 'New Lead');
-    await user.selectOptions(screen.getByLabelText('Status'), 'qualified');
-    await user.selectOptions(screen.getByLabelText('Organization'), '7');
-    await user.type(screen.getByLabelText('Job title'), 'Director');
-    await user.type(screen.getByLabelText('Phone'), '555-0101');
-    await user.type(screen.getByLabelText('Email'), 'new@example.com');
-    await user.click(screen.getByRole('button', { name: 'Create contact' }));
-    await waitFor(() => expect(createContact).toHaveBeenCalledTimes(1));
 
     await user.click(screen.getByRole('button', { name: 'Edit Lead Person' }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));

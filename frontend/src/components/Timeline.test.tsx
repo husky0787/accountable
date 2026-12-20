@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,6 +18,8 @@ const sampleActivities: Activity[] = [
     follow_up_date: null,
     follow_up_done: false,
     is_overdue: false,
+    created_by: 'Maya Lin',
+    updated_by: 'Maya Lin',
     created_at: '2026-06-10T14:00:00',
     updated_at: '2026-06-10T14:00:00',
   },
@@ -33,17 +35,17 @@ const sampleActivities: Activity[] = [
     follow_up_date: '2026-06-15',
     follow_up_done: false,
     is_overdue: false,
+    created_by: 'Sample data',
+    updated_by: 'Sample data',
     created_at: '2026-06-09T10:00:00',
     updated_at: '2026-06-09T10:00:00',
   },
 ];
 
 describe('Timeline', () => {
-  it('renders stage_change entries, logs new activity, toggles follow-up, edits, and deletes', async () => {
+  it('renders stage_change entries with actor and logs a new activity', async () => {
     const user = userEvent.setup();
     const onCreate = vi.fn().mockResolvedValue(undefined);
-    const onUpdate = vi.fn().mockResolvedValue(undefined);
-    const onDelete = vi.fn().mockResolvedValue(undefined);
 
     render(
       <MemoryRouter>
@@ -52,24 +54,26 @@ describe('Timeline', () => {
           contactId={1}
           dealId={5}
           onCreate={onCreate}
-          onUpdate={onUpdate}
-          onDelete={onDelete}
+          onUpdate={vi.fn().mockResolvedValue(undefined)}
+          onDelete={vi.fn().mockResolvedValue(undefined)}
         />
       </MemoryRouter>,
     );
 
     expect(screen.getByText('Stage change')).toBeInTheDocument();
+    expect(screen.getByText('Maya Lin')).toBeInTheDocument();
+    expect(screen.getByText('Sample data')).toBeInTheDocument();
     expect(
       screen.getByText('Moved from Proposal to Negotiation'),
     ).toBeInTheDocument();
 
-    // Log a new activity with follow-up date
     await user.selectOptions(screen.getByLabelText('Type'), 'email');
-    await user.type(screen.getByLabelText('Follow-up date'), '2026-06-20');
-    await user.type(
-      screen.getByLabelText('Activity details'),
-      'Sent contract draft',
-    );
+    fireEvent.change(screen.getByLabelText('Follow-up date'), {
+      target: { value: '2026-06-20' },
+    });
+    fireEvent.change(screen.getByLabelText('Activity details'), {
+      target: { value: 'Sent contract draft' },
+    });
     await user.click(screen.getByRole('button', { name: /\+ Log activity/i }));
 
     expect(onCreate).toHaveBeenCalledWith({
@@ -79,27 +83,43 @@ describe('Timeline', () => {
       deal_id: 5,
       follow_up_date: '2026-06-20',
     });
+  });
 
-    // Toggle follow-up checkbox
+  it('toggles follow-up, edits manual activity only, and deletes with confirmation', async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn().mockResolvedValue(undefined);
+    const onDelete = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <MemoryRouter>
+        <Timeline
+          activities={sampleActivities}
+          contactId={1}
+          dealId={5}
+          onCreate={vi.fn().mockResolvedValue(undefined)}
+          onUpdate={onUpdate}
+          onDelete={onDelete}
+        />
+      </MemoryRouter>,
+    );
+
     await user.click(screen.getByRole('checkbox'));
     expect(onUpdate).toHaveBeenCalledWith(1, { follow_up_done: true });
 
-    // Stage change entries cannot be edited; only the manual call entry has an Edit button
     const editButtons = screen.getAllByRole('button', {
       name: 'Edit activity',
     });
     expect(editButtons).toHaveLength(1);
     await user.click(editButtons[0]);
-    const editArea = screen.getByLabelText('Edit activity description');
-    await user.clear(editArea);
-    await user.type(editArea, 'Updated pricing call');
+    fireEvent.change(screen.getByLabelText('Edit activity description'), {
+      target: { value: 'Updated pricing call' },
+    });
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(onUpdate).toHaveBeenCalledWith(1, {
       description: 'Updated pricing call',
       follow_up_date: '2026-06-15',
     });
 
-    // Trigger delete confirmation
     const deleteButtons = screen.getAllByRole('button', {
       name: 'Delete activity',
     });

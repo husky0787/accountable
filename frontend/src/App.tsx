@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { api, type Contact, type DealPayload, type Organization } from './api';
 import { Layout } from './components/Layout';
+import { AuthProvider, useAuth } from './features/auth/AuthContext';
+import { SignInPage } from './features/auth/SignInPage';
 import { ContactDetailPage } from './features/contacts/ContactDetailPage';
 import { ContactsPage } from './features/contacts/ContactsPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
@@ -12,7 +14,7 @@ import { OrganizationDetailPage } from './features/organizations/OrganizationDet
 import { OrganizationsPage } from './features/organizations/OrganizationsPage';
 import { PipelinePage } from './features/pipeline/PipelinePage';
 
-export default function App() {
+function AuthenticatedApp() {
   const [newDealOpen, setNewDealOpen] = useState(false);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -85,5 +87,27 @@ export default function App() {
         onSubmit={handleCreateGlobalDeal}
       />
     </BrowserRouter>
+  );
+}
+
+function AppGate() {
+  const { status } = useAuth();
+
+  if (status === 'loading') {
+    return <div className="auth-loading">Loading Accountable...</div>;
+  }
+
+  if (status === 'unauthenticated') {
+    return <SignInPage />;
+  }
+
+  return <AuthenticatedApp />;
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppGate />
+    </AuthProvider>
   );
 }

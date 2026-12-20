@@ -1,6 +1,6 @@
 # Accountable — 專案狀態
 
-**Accountable Sales CRM**（MVP、品質護欄與淺色／深色主題）已完成實作，並通過後端單元測試、前端單元測試、Playwright 端對端測試以及真實瀏覽器走查驗證。
+**Accountable Sales CRM**（MVP、品質護欄、淺色／深色／系統主題、多使用者 Supabase Auth 登入、紀錄歸屬、全域搜尋、使用者選單與 Render 單一服務部署設定）已完成實作，並通過後端單元測試、前端單元測試、Playwright 端對端測試與建置驗證。
 
 ## 執行、重設資料與測試方式
 
@@ -12,7 +12,22 @@
   npm run dev
   ```
 
-  前端開於 `http://127.0.0.1:5173`，FastAPI 後端開於 `http://127.0.0.1:8000`。當本機 SQLite 資料庫（`backend/accountable.db`）為新建或空白時，啟動會自動載入範例資料。
+  前端開於 `http://127.0.0.1:5173`，FastAPI 後端開於 `http://127.0.0.1:8000`（讀取本機 `.env` 中的 Supabase Postgres 與 Auth 設定；首次啟動自動執行 Alembic migrations 並在資料庫為空時載入標示為 `Sample data` 的範例資料）。
+
+- **離線測試模式啟動（供 `ui-check` 或離線開發使用，不接觸 Supabase）**：
+
+  ```bash
+  npm run dev:test-auth
+  ```
+
+- **本機模擬 Render 單一服務建置與啟動**：
+
+  ```bash
+  npm run build
+  npm start
+  ```
+
+  先建置 `frontend/dist`，再由單一 FastAPI 行程於 `http://127.0.0.1:8000` 同時提供靜態前端與 `/api` 服務。
 
 - **重設資料庫為範例資料**：
 
@@ -28,7 +43,7 @@
   npm test
   ```
 
-  使用隔離的暫存 SQLite 資料庫，絕不會修改 `backend/accountable.db` 中的正式資料，並會自動啟動測試用的前後端伺服器。
+  使用隔離的暫存 SQLite 資料庫與離線測試驗證模式（`ACCOUNTABLE_TEST_AUTH=1`、`ACCOUNTABLE_IGNORE_DOTENV=1`），無論 `.env` 是否存在皆絕不連線至 Supabase，並會自動啟動測試用的前後端伺服器。
 
 - **執行完整護欄檢查（gitleaks、格式、Lint 與複雜度 <= 15、型別檢查與 `npm test`）**：
 
@@ -91,5 +106,16 @@
 - **撰寫 `multi-user` 變更目標規格設計（`multi-user` 分支）**：僅更新規格文件作為設計依據，尚未修改程式碼。
   - 新增領域規格 [docs/specs/auth.md](specs/auth.md)（Supabase Auth 登入、逐次 Token 驗證、紀錄歸屬、登入畫面與離線測試驗證模式）與 [docs/specs/search.md](specs/search.md)（跨實體名稱搜尋與頂部列即時下拉清單）。
   - 依 [docs/changes/multi-user/intent.md](changes/multi-user/intent.md) 與品牌指南同步更新 [docs/spec.md](spec.md) 及 `docs/specs/` 全部領域檔（[architecture.md](specs/architecture.md)、[shell-and-brand.md](specs/shell-and-brand.md)、[organizations.md](specs/organizations.md)、[contacts.md](specs/contacts.md)、[deals.md](specs/deals.md)、[activities.md](specs/activities.md)、[dashboard.md](specs/dashboard.md)）。
-- **撰寫 `multi-user` 實作計畫（`multi-user` 分支）**：僅撰寫計畫文件，尚未修改程式碼。
-  - 新增 [docs/changes/multi-user/plan.md](changes/multi-user/plan.md)，依三階段（登入驗證與資料庫 → 全域搜尋 → 使用者選單）與零檔案重疊的多代理分組方式規劃變更檔案、新增相依套件理由、工作順序、風險與單元／E2E 驗證清單。
+- **實作 `multi-user` 變更（登入驗證、Postgres／Migrations、紀錄歸屬、全域搜尋、使用者選單與 Render 部署）**：
+  - **階段一（登入驗證、資料庫、歸屬與部署）**：
+    - 新增後端相依套件（`psycopg[binary]`、`alembic`、`PyJWT[crypto]`、`python-dotenv`）與前端相依套件（`@supabase/supabase-js`）。
+    - 建立 [backend/config.py](../backend/config.py)、[alembic.ini](../alembic.ini) 與 [backend/migrations/](../backend/migrations/)（`0001_initial_schema`、`0002_add_attribution_columns`），更新 [backend/db.py](../backend/db.py)（`created_by`／`updated_by`、Postgres URL 正規化、`pool_pre_ping=True`、SQLite Unicode `LOWER` 與跳脫萬用字元的 `case_insensitive_contains`）及 [backend/seed.py](../backend/seed.py)（全部範例資料寫入 `Sample data`）。
+    - 建立 [backend/auth.py](../backend/auth.py)（Supabase JWKS 非對稱本地驗簽、舊版 HS256 `/auth/v1/user` 退回驗證、四層顯示名稱解析、公開 `GET /api/auth/config` 與僅測試模式啟用的 `POST /api/auth/test-login`），保護全部 CRM 路由並強制由驗證後 token 寫入歸屬（刪除解除關聯不覆寫關聯紀錄 `updated_by`）。
+    - 更新 [backend/main.py](../backend/main.py)（啟動自動執行 migrations、掛載 `EXTRA_ROUTERS`、提供 `frontend/dist` 靜態資源與 SPA 退回、未知 `/api/*` 一律回傳 `404` JSON），新增 [render.yaml](../render.yaml)、[scripts/dev-test-auth.mjs](../scripts/dev-test-auth.mjs)、更新 [package.json](../package.json)、[scripts/test.mjs](../scripts/test.mjs)、[playwright.config.ts](../playwright.config.ts) 與 [.agents/agents/ui-check.md](../.agents/agents/ui-check.md)。
+    - 更新 [frontend/src/api.ts](../frontend/src/api.ts)（匯出 `apiRequest`／`toQuery`、自動附帶 Bearer token 與 `401` 清除 session 回呼），建立 [frontend/src/features/auth/](../frontend/src/features/auth/)（`authClient.ts`、`AuthContext.tsx`、`SignInPage.tsx`／`SignInPage.css`）與 [frontend/src/App.tsx](../frontend/src/App.tsx) 全路由驗證守門，並於三個詳細頁與 [Timeline.tsx](../frontend/src/components/Timeline.tsx) 呈現歸屬資訊；新增 [e2e/auth.setup.ts](../e2e/auth.setup.ts) 與 [e2e/auth.spec.ts](../e2e/auth.spec.ts)。
+  - **階段二（全域搜尋）**：
+    - 建立 [backend/crm/search.py](../backend/crm/search.py)（`GET /api/search?q=...`，僅比對名稱、不分大小寫且 SQLite／Postgres 一致、每組依名稱 A–Z 上限 5 筆）並由 [backend/crm/__init__.py](../backend/crm/__init__.py) 匯出 `EXTRA_ROUTERS`。
+    - 建立 [frontend/src/features/search/](../frontend/src/features/search/)（`searchApi.ts`、`GlobalSearch.tsx`／`GlobalSearch.css`：防抖與 `AbortController` 取消過期請求、分組下拉、鍵盤導航、`Escape` 與外部點擊關閉）及 [e2e/search.spec.ts](../e2e/search.spec.ts)，並掛載於 [Layout.tsx](../frontend/src/components/Layout.tsx)。
+  - **階段三（使用者選單與 `System` 主題）**：
+    - 更新 [frontend/index.html](../frontend/index.html)、[frontend/src/theme.ts](../frontend/src/theme.ts)（`ThemeProvider` 預設 `System` 並即時監聽 `prefers-color-scheme`）、[frontend/src/main.tsx](../frontend/src/main.tsx) 與 [frontend/src/test/setup.ts](../frontend/src/test/setup.ts)。
+    - 建立 [frontend/src/features/user-menu/](../frontend/src/features/user-menu/)（`UserMenu.tsx`／`UserMenu.css`：姓名縮寫按鈕、身分摘要、`Light`／`Dark`／`System` 切換與 `Sign out`），更新 [Layout.tsx](../frontend/src/components/Layout.tsx)、[theme.css](../frontend/src/theme.css)、[App.test.tsx](../frontend/src/App.test.tsx) 與 [e2e/theme.spec.ts](../e2e/theme.spec.ts)，並同步更新 [TECH_STACK.md](TECH_STACK.md)。

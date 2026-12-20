@@ -355,6 +355,14 @@ export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
                 )}
               </span>
             </div>
+            <div className="meta-row">
+              <span className="meta-label">Added by</span>
+              <span className="meta-value">{deal.created_by}</span>
+            </div>
+            <div className="meta-row">
+              <span className="meta-label">Last updated by</span>
+              <span className="meta-value">{deal.updated_by}</span>
+            </div>
           </div>
         </section>
 

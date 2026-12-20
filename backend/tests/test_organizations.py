@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from fastapi.testclient import TestClient
 
 
@@ -113,3 +115,56 @@ def test_organization_search_sort_and_delete_unlinking(client: TestClient) -> No
     assert contact_after["organization_id"] is None
     assert deal_after["organization_id"] is None
     assert org_b["id"] in [o["id"] for o in client.get("/api/organizations").json()]
+
+
+def test_organization_attribution_and_unlink_preserves_updated_by(
+    client: TestClient,
+    auth_headers_for: Callable[[str, str | None], dict[str, str]],
+) -> None:
+    user_b = auth_headers_for("maya@example.com", "Maya Lin")
+
+    # Request-supplied attribution fields must be ignored.
+    created = client.post(
+        "/api/organizations",
+        json={
+            "name": "Orbital Freight",
+            "created_by": "Spoofed User",
+            "updated_by": "Spoofed User",
+        },
+    ).json()
+    assert created["created_by"] == "Alex Chen"
+    assert created["updated_by"] == "Alex Chen"
+
+    updated = client.put(
+        f"/api/organizations/{created['id']}",
+        json={
+            "industry": "Logistics",
+            "created_by": "Spoofed",
+            "updated_by": "Spoofed",
+        },
+        headers=user_b,
+    ).json()
+    assert updated["created_by"] == "Alex Chen"
+    assert updated["updated_by"] == "Maya Lin"
+
+    # Passive unlinking on org delete must not overwrite contact/deal updated_by.
+    contact = client.post(
+        "/api/contacts",
+        json={"name": "Devon Reed", "organization_id": created["id"]},
+    ).json()
+    deal = client.post(
+        "/api/deals",
+        json={
+            "name": "Orbital Rollout",
+            "organization_id": created["id"],
+            "value": 15000,
+        },
+    ).json()
+
+    del_res = client.delete(f"/api/organizations/{created['id']}", headers=user_b)
+    assert del_res.status_code == 200
+
+    assert (
+        client.get(f"/api/contacts/{contact['id']}").json()["updated_by"] == "Alex Chen"
+    )
+    assert client.get(f"/api/deals/{deal['id']}").json()["updated_by"] == "Alex Chen"
