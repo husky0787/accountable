@@ -10,7 +10,7 @@
 - **後端（`backend/`）**：Python 3.12（於專案根目錄以 `uv`、`pyproject.toml` 與 `uv.lock` 管理）、FastAPI，以及 SQLAlchemy Core（不使用原始 SQL）。
   - `backend/main.py` 負責建立應用程式（`create_app`）、於 lifespan 執行資料庫 migrations 與初次範例資料載入、註冊所有 `/api` 路由（`auth`、`search`、`dashboard`、`organizations`、`contacts`、`deals`、`activities`），允許本機開發前端來源（`127.0.0.1`／`localhost` 的 `5173` 與 `4173` 埠），並在建置好的前端靜態檔（`frontend/dist`）存在時由 FastAPI 直接提供靜態資源與 SPA 退回路由（非 `/api` 路徑皆回傳 `index.html`；未匹配的 `/api/*` 路徑一律回傳 `404` JSON，絕不回傳 `index.html`）。
   - `backend/db.py` 定義資料表與資料庫引擎，同時相容 Postgres（Supabase 正式與開發環境）與 SQLite（測試環境）。資料庫選用順序為：`ACCOUNTABLE_DB_PATH`（測試專用獨立 SQLite 路徑），其次為 `DATABASE_URL`（於非測試模式由環境變數或 `.env` 載入，指向 Supabase Postgres），最後才退回預設本機 SQLite（`backend/accountable.db`）。
-  - **資料庫 Migrations**：結構變更以版本化 migrations 管理並納入 git；後端啟動時會自動執行尚未套用的 migrations，且同一組 migrations 同時支援 Postgres 與 SQLite。
+  - **資料庫 Migrations**：結構變更以版本化 migrations 管理並納入 git；後端啟動時會自動執行尚未套用的 migrations，且同一組 migrations 同時支援 Postgres 與 SQLite。在 PostgreSQL 上，migrations 會對 `public` schema 的所有資料表（`alembic_version`、`organizations`、`contacts`、`deals`、`activities`）啟用 Row-Level Security（RLS）且不開放 `anon`／`authenticated` policy，以封鎖 Supabase PostgREST 直接讀寫，同時維持 FastAPI 透過 `DATABASE_URL` 的正常存取。
   - `backend/seed.py` 存放範例資料（所有預先載入紀錄皆標示 `Sample data`）。
   - `backend/crm/` 各領域模組（`organizations`、`contacts`、`deals`、`activities`、`dashboard`、`search`）與驗證模組（`auth`），各自負責驗證、查詢與 `/api` 路由。
 - **環境設定（`.env`）**：

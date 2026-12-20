@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import importlib
+import io
 from pathlib import Path
 
+from alembic.operations import Operations
+from alembic.runtime.migration import MigrationContext
 from pytest import MonkeyPatch
 from sqlalchemy import (
     Column,
@@ -222,3 +226,59 @@ def test_case_insensitive_contains_handles_unicode_and_wildcards(
             ]
     finally:
         engine.dispose()
+
+
+def test_rls_migration_emits_postgres_ddl_only_for_postgresql() -> None:
+    rls_migration = importlib.import_module(
+        "backend.migrations.versions.0003_enable_rls"
+    )
+
+    pg_up = io.StringIO()
+    pg_ctx = MigrationContext.configure(
+        dialect_name="postgresql",
+        opts={"as_sql": True, "output_buffer": pg_up},
+    )
+    with Operations.context(pg_ctx):
+        rls_migration.upgrade()
+    up_sql = pg_up.getvalue()
+    for table_name in (
+        "alembic_version",
+        "organizations",
+        "contacts",
+        "deals",
+        "activities",
+    ):
+        assert (
+            f'ALTER TABLE IF EXISTS public."{table_name}" ENABLE ROW LEVEL SECURITY'
+            in up_sql
+        )
+
+    pg_down = io.StringIO()
+    pg_down_ctx = MigrationContext.configure(
+        dialect_name="postgresql",
+        opts={"as_sql": True, "output_buffer": pg_down},
+    )
+    with Operations.context(pg_down_ctx):
+        rls_migration.downgrade()
+    down_sql = pg_down.getvalue()
+    for table_name in (
+        "alembic_version",
+        "organizations",
+        "contacts",
+        "deals",
+        "activities",
+    ):
+        assert (
+            f'ALTER TABLE IF EXISTS public."{table_name}" DISABLE ROW LEVEL SECURITY'
+            in down_sql
+        )
+
+    sqlite_buf = io.StringIO()
+    sqlite_ctx = MigrationContext.configure(
+        dialect_name="sqlite",
+        opts={"as_sql": True, "output_buffer": sqlite_buf},
+    )
+    with Operations.context(sqlite_ctx):
+        rls_migration.upgrade()
+        rls_migration.downgrade()
+    assert sqlite_buf.getvalue().strip() == ""
