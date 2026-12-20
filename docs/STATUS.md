@@ -88,3 +88,6 @@
   - 更新 [AGENTS.md](../AGENTS.md)：先讀 `docs/spec.md`，再只讀本次變更觸及的 `docs/specs/` 領域檔案並同步更新；同時明訂對話回覆與寫入 `docs/` 的專案文件一律使用繁體中文，保留程式碼識別字、API 欄位／路徑與既有的英文介面文案原樣。
   - 更新 [REVIEW.md](REVIEW.md)，使規格比對與涵蓋度檢查涵蓋 `docs/spec.md` 與受影響的 `docs/specs/` 領域檔案。
   - 將現行專案文件（[AGENTS.md](../AGENTS.md)、[spec.md](spec.md)、`docs/specs/*.md`、[REVIEW.md](REVIEW.md)、[STANDARDS.md](STANDARDS.md)、[IMPROVE.md](IMPROVE.md)、[TECH_STACK.md](TECH_STACK.md)、[STATUS.md](STATUS.md) 與 [docs/changes/multi-user/intent.md](changes/multi-user/intent.md)）全面翻譯為繁體中文。
+- **撰寫 `multi-user` 變更目標規格設計（`multi-user` 分支）**：僅更新規格文件作為設計依據，尚未修改程式碼。
+  - 新增領域規格 [docs/specs/auth.md](specs/auth.md)（Supabase Auth 登入、逐次 Token 驗證、紀錄歸屬、登入畫面與離線測試驗證模式）與 [docs/specs/search.md](specs/search.md)（跨實體名稱搜尋與頂部列即時下拉清單）。
+  - 依 [docs/changes/multi-user/intent.md](changes/multi-user/intent.md) 與品牌指南同步更新 [docs/spec.md](spec.md) 及 `docs/specs/` 全部領域檔（[architecture.md](specs/architecture.md)、[shell-and-brand.md](specs/shell-and-brand.md)、[organizations.md](specs/organizations.md)、[contacts.md](specs/contacts.md)、[deals.md](specs/deals.md)、[activities.md](specs/activities.md)、[dashboard.md](specs/dashboard.md)），待確認設計疑慮後進入計畫與實作階段。
