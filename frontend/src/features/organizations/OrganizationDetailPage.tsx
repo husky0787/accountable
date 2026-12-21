@@ -190,8 +190,23 @@ export function OrganizationDetailPage({
   refreshKey = 0,
 }: OrganizationDetailPageProps) {
   const { id } = useParams();
+  return (
+    <OrganizationDetailContent
+      key={id ?? ''}
+      orgId={Number(id)}
+      refreshKey={refreshKey}
+    />
+  );
+}
+
+function OrganizationDetailContent({
+  orgId,
+  refreshKey,
+}: {
+  orgId: number;
+  refreshKey: number;
+}) {
   const navigate = useNavigate();
-  const orgId = Number(id);
 
   const [org, setOrg] = useState<OrganizationDetail | null>(null);
   const [loading, setLoading] = useState(true);

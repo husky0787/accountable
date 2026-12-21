@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import os
+import threading
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -11,12 +14,14 @@ from sqlalchemy import (
     Boolean,
     Column,
     ColumnElement,
+    Connection,
     CursorResult,
     Date,
     DateTime,
     Engine,
     Float,
     ForeignKey,
+    Inspector,
     Integer,
     MetaData,
     String,
@@ -26,6 +31,7 @@ from sqlalchemy import (
     event,
     func,
     inspect,
+    select,
 )
 
 from backend.config import PROJECT_ROOT, load_env_if_allowed
@@ -33,6 +39,13 @@ from backend.config import PROJECT_ROOT, load_env_if_allowed
 DEFAULT_DB_PATH = Path(__file__).resolve().parent / "accountable.db"
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 SAMPLE_DATA_ACTOR = "Sample data"
+CORE_TABLES = ("organizations", "contacts", "deals", "activities")
+ATTRIBUTION_COLUMNS = ("created_by", "updated_by")
+SEED_LOCK_KEY = 4815162342
+PIPELINE_LOCK_KEY = 4815162343
+
+_LOCAL_LOCKS: dict[int, threading.Lock] = {}
+_LOCAL_LOCKS_GUARD = threading.Lock()
 
 metadata = MetaData()
 
@@ -192,28 +205,100 @@ def create_db_engine(db_url: str | None = None) -> Engine:
         )
         event.listen(engine, "connect", _configure_sqlite_connection)
         return engine
-    return create_engine(url, pool_pre_ping=True, future=True)
+    # Disable psycopg automatic prepared statements for Supabase Transaction Pooler.
+    return create_engine(
+        url,
+        pool_pre_ping=True,
+        connect_args={"prepare_threshold": None},
+        future=True,
+    )
+
+
+def _get_local_lock(lock_key: int) -> threading.Lock:
+    with _LOCAL_LOCKS_GUARD:
+        lock = _LOCAL_LOCKS.get(lock_key)
+        if lock is None:
+            lock = threading.Lock()
+            _LOCAL_LOCKS[lock_key] = lock
+        return lock
+
+
+@contextmanager
+def serialized_write_transaction(
+    engine: Engine, lock_key: int
+) -> Generator[Connection]:
+    """Serialize write transactions across Postgres processes or SQLite threads."""
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as conn:
+            conn.execute(select(func.pg_advisory_xact_lock(lock_key)))
+            yield conn
+        return
+    with _get_local_lock(lock_key), engine.begin() as conn:
+        yield conn
 
 
 def escape_like_pattern(term: str) -> str:
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+def _normalize_search_term(term: str) -> str:
+    return term.lower().replace("\u03c2", "\u03c3")
+
+
+def _normalized_search_expr(column: ColumnElement[Any]) -> ColumnElement[Any]:
+    return func.replace(func.lower(column), "\u03c2", "\u03c3")
+
+
 def case_insensitive_contains(
     column: ColumnElement[Any], term: str
 ) -> ColumnElement[bool]:
-    escaped = escape_like_pattern(term.lower())
-    return func.lower(column).like(f"%{escaped}%", escape="\\")
+    escaped = escape_like_pattern(_normalize_search_term(term))
+    return _normalized_search_expr(column).like(f"%{escaped}%", escape="\\")
 
 
 def case_insensitive_sort_key(column: ColumnElement[Any]) -> ColumnElement[Any]:
-    return func.lower(column)
+    return _normalized_search_expr(column)
 
 
 def _build_alembic_config() -> AlembicConfig:
     cfg = AlembicConfig(str(PROJECT_ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(MIGRATIONS_DIR))
     return cfg
+
+
+def _resolve_unversioned_stamp(
+    inspector: Inspector, table_names: set[str]
+) -> str | None:
+    if "alembic_version" in table_names:
+        return None
+    present_core = [table for table in CORE_TABLES if table in table_names]
+    if not present_core:
+        return None
+    missing_core = [table for table in CORE_TABLES if table not in table_names]
+    if missing_core:
+        raise RuntimeError(
+            "Unversioned database is missing core tables: " + ", ".join(missing_core)
+        )
+
+    present_attr: list[str] = []
+    missing_attr: list[str] = []
+    for table in CORE_TABLES:
+        cols = {col["name"] for col in inspector.get_columns(table)}
+        for attr_col in ATTRIBUTION_COLUMNS:
+            label = f"{table}.{attr_col}"
+            if attr_col in cols:
+                present_attr.append(label)
+            else:
+                missing_attr.append(label)
+
+    if not missing_attr:
+        return "0002_add_attribution_columns"
+    if not present_attr:
+        return "0001_initial_schema"
+    raise RuntimeError(
+        "Unversioned database has partially applied attribution columns; missing: "
+        + ", ".join(missing_attr)
+    )
 
 
 def run_migrations(engine: Engine, target: str = "head") -> None:
@@ -223,15 +308,8 @@ def run_migrations(engine: Engine, target: str = "head") -> None:
         cfg.attributes["connection"] = conn
         inspector = inspect(conn)
         table_names = set(inspector.get_table_names())
-        if "alembic_version" not in table_names and "organizations" in table_names:
-            org_columns = {
-                col["name"] for col in inspector.get_columns("organizations")
-            }
-            stamp_rev = (
-                "0002_add_attribution_columns"
-                if "created_by" in org_columns
-                else "0001_initial_schema"
-            )
+        stamp_rev = _resolve_unversioned_stamp(inspector, table_names)
+        if stamp_rev is not None:
             command.stamp(cfg, stamp_rev)
         command.upgrade(cfg, target)
 

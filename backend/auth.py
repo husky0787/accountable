@@ -18,6 +18,7 @@ from backend.config import Settings, get_settings
 TEST_JWT_ISSUER = "accountable-test"
 TEST_JWT_AUDIENCE = "authenticated"
 SUPABASE_JWT_AUDIENCE = "authenticated"
+MAX_ATTRIBUTION_LENGTH = 255
 ASYMMETRIC_ALGORITHMS = frozenset(
     {"ES256", "ES384", "ES512", "RS256", "RS384", "RS512", "EdDSA"}
 )
@@ -36,13 +37,13 @@ class AuthenticatedUser:
 
 
 def resolve_display_name(email: str, user_metadata: dict[str, Any] | None) -> str:
-    """Resolve user display label: display_name -> full_name -> name -> email."""
+    """Resolve user label (<=255 chars): display_name -> full_name -> name -> email."""
     if isinstance(user_metadata, dict):
         for key in ("display_name", "full_name", "name"):
             raw = user_metadata.get(key)
             if isinstance(raw, str) and raw.strip():
-                return raw.strip()
-    return email.strip()
+                return raw.strip()[:MAX_ATTRIBUTION_LENGTH]
+    return email.strip()[:MAX_ATTRIBUTION_LENGTH]
 
 
 def _unauthorized(detail: str = "Authentication required") -> HTTPException:
@@ -50,6 +51,15 @@ def _unauthorized(detail: str = "Authentication required") -> HTTPException:
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail=detail,
         headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def _auth_service_unavailable(
+    detail: str = "Authentication service is temporarily unavailable",
+) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=detail,
     )
 
 
@@ -131,6 +141,17 @@ def _verify_supabase_asymmetric(
     try:
         jwks_client = _get_jwks_client(supabase_url)
         signing_key = jwks_client.get_signing_key_from_jwt(token)
+    except (
+        jwt.PyJWKClientConnectionError,
+        urllib.error.URLError,
+        TimeoutError,
+        OSError,
+    ) as exc:
+        raise _auth_service_unavailable() from exc
+    except (PyJWTError, ValueError) as exc:
+        raise _unauthorized("Invalid or expired token") from exc
+
+    try:
         payload = jwt.decode(
             token,
             signing_key.key,
@@ -139,7 +160,7 @@ def _verify_supabase_asymmetric(
             issuer=f"{supabase_url}/auth/v1",
             options={"require": ["exp", "sub"]},
         )
-    except (PyJWTError, urllib.error.URLError, TimeoutError, ValueError) as exc:
+    except (PyJWTError, ValueError) as exc:
         raise _unauthorized("Invalid or expired token") from exc
     return _user_from_claims(payload)
 
@@ -160,15 +181,18 @@ def _verify_supabase_via_user_endpoint(
     )
     try:
         with urllib.request.urlopen(req, timeout=5) as resp:
+            if resp.status >= 500 or resp.status == 429:
+                raise _auth_service_unavailable()
             if resp.status != 200:
                 raise _unauthorized("Invalid or expired token")
             body = json.loads(resp.read().decode("utf-8"))
-    except (
-        urllib.error.HTTPError,
-        urllib.error.URLError,
-        TimeoutError,
-        ValueError,
-    ) as exc:
+    except urllib.error.HTTPError as exc:
+        if exc.code >= 500 or exc.code == 429:
+            raise _auth_service_unavailable() from exc
+        raise _unauthorized("Invalid or expired token") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise _auth_service_unavailable() from exc
+    except ValueError as exc:
         raise _unauthorized("Invalid or expired token") from exc
     if not isinstance(body, dict):
         raise _unauthorized("Invalid user response")

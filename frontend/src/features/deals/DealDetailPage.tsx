@@ -23,8 +23,23 @@ interface DealDetailPageProps {
 
 export function DealDetailPage({ refreshKey = 0 }: DealDetailPageProps) {
   const { id } = useParams();
+  return (
+    <DealDetailContent
+      key={id ?? ''}
+      dealId={Number(id)}
+      refreshKey={refreshKey}
+    />
+  );
+}
+
+function DealDetailContent({
+  dealId,
+  refreshKey,
+}: {
+  dealId: number;
+  refreshKey: number;
+}) {
   const navigate = useNavigate();
-  const dealId = Number(id);
 
   const [deal, setDeal] = useState<DealDetail | null>(null);
   const [organizations, setOrganizations] = useState<Organization[]>([]);

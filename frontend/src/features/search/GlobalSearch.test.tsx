@@ -157,4 +157,61 @@ describe('GlobalSearch', () => {
     );
     expect(signals[0].aborted).toBe(true);
   });
+
+  it('does not navigate to stale results on Enter while searching and shows error banner on failure', async () => {
+    const deferred: {
+      resolve: ((value: searchApi.GlobalSearchResults) => void) | null;
+    } = { resolve: null };
+    vi.spyOn(searchApi, 'searchRecords').mockImplementation((q) => {
+      if (q === 'Northwind') {
+        return Promise.resolve({
+          organizations: [
+            { id: 1, name: 'Northwind Logistics', industry: 'Logistics' },
+          ],
+          contacts: [],
+          deals: [],
+        });
+      }
+      if (q === 'Hannah') {
+        return new Promise((resolve) => {
+          deferred.resolve = resolve;
+        });
+      }
+      return Promise.reject(new Error('Search service unavailable'));
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <GlobalSearch debounceMs={0} />
+        <Routes>
+          <Route path="/" element={<div>Home</div>} />
+          <Route path="/organizations/:id" element={<div>Org Detail 1</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const input = screen.getByRole('combobox', { name: 'Search records' });
+    fireEvent.change(input, { target: { value: 'Northwind' } });
+    await waitFor(() =>
+      expect(screen.getByText('Northwind Logistics')).toBeInTheDocument(),
+    );
+
+    // Type a new query and press Enter while still loading: must stay on Home.
+    fireEvent.change(input, { target: { value: 'Hannah' } });
+    expect(screen.getByText('Searching...')).toBeInTheDocument();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(screen.getByText('Home')).toBeInTheDocument();
+    expect(screen.queryByText('Org Detail 1')).not.toBeInTheDocument();
+
+    deferred.resolve?.({ organizations: [], contacts: [], deals: [] });
+
+    // Service failure displays alert error instead of "No matching records".
+    fireEvent.change(input, { target: { value: 'error-case' } });
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Search service unavailable',
+      ),
+    );
+    expect(screen.queryByText('No matching records')).not.toBeInTheDocument();
+  });
 });

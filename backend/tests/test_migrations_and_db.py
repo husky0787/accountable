@@ -3,7 +3,9 @@ from __future__ import annotations
 import importlib
 import io
 from pathlib import Path
+from typing import cast
 
+import pytest
 from alembic.config import Config
 from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
@@ -11,6 +13,7 @@ from pytest import MonkeyPatch
 from sqlalchemy import (
     Column,
     DateTime,
+    Engine,
     Integer,
     MetaData,
     String,
@@ -317,3 +320,105 @@ def test_unversioned_db_with_attribution_stamps_0002_and_upgrades_to_0003(
         assert versions == ["0003_enable_rls"]
     finally:
         engine.dispose()
+
+
+def test_unversioned_db_with_partial_attribution_raises(tmp_path: Path) -> None:
+    db_file = tmp_path / "partial_unversioned.db"
+    engine = create_db_engine(f"sqlite:///{db_file.as_posix()}")
+    try:
+        run_migrations(engine, target="0001_initial_schema")
+        with engine.begin() as conn:
+            conn.execute(text("DROP TABLE alembic_version"))
+            conn.execute(
+                text(
+                    "ALTER TABLE organizations ADD COLUMN created_by VARCHAR(255) "
+                    "NOT NULL DEFAULT 'Sample data'"
+                )
+            )
+        with pytest.raises(RuntimeError, match="partially applied"):
+            run_migrations(engine)
+    finally:
+        engine.dispose()
+
+
+def test_postgres_engine_disables_prepared_statements(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_create_engine(url: str, **kwargs: object) -> object:
+        captured["url"] = url
+        captured["kwargs"] = kwargs
+        return object()
+
+    monkeypatch.setattr(backend_db, "create_engine", fake_create_engine)
+    create_db_engine(
+        "postgresql://user:pass@aws-0-us.pooler.supabase.com:6543/postgres"
+    )
+    assert captured["url"] == (
+        "postgresql+psycopg://user:pass@aws-0-us.pooler.supabase.com:6543/postgres"
+    )
+    kwargs = captured["kwargs"]
+    assert isinstance(kwargs, dict)
+    assert kwargs["pool_pre_ping"] is True
+    assert kwargs["connect_args"] == {"prepare_threshold": None}
+
+
+def test_case_insensitive_contains_matches_greek_final_sigma(tmp_path: Path) -> None:
+    db_file = tmp_path / "greek_sigma.db"
+    engine = create_db_engine(f"sqlite:///{db_file.as_posix()}")
+    try:
+        run_migrations(engine)
+        now = backend_db.utcnow()
+        with engine.begin() as conn:
+            conn.execute(
+                organizations.insert().values(
+                    name="ΟΣ",
+                    created_by="Sample data",
+                    updated_by="Sample data",
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+        with engine.connect() as conn:
+            for query in ("Σ", "ς", "σ", "ΟΣ", "ος"):
+                rows = (
+                    conn.execute(
+                        select(organizations.c.name).where(
+                            case_insensitive_contains(organizations.c.name, query)
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                assert rows == ["ΟΣ"], query
+    finally:
+        engine.dispose()
+
+
+def test_serialized_write_transaction_acquires_pg_advisory_lock() -> None:
+    executed_sql: list[str] = []
+
+    class FakeConn:
+        def execute(self, stmt: object) -> None:
+            executed_sql.append(str(stmt))
+
+    class FakeBegin:
+        def __enter__(self) -> FakeConn:
+            return FakeConn()
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+    class FakePostgresEngine:
+        dialect = type("Dialect", (), {"name": "postgresql"})()
+
+        def begin(self) -> FakeBegin:
+            return FakeBegin()
+
+    with backend_db.serialized_write_transaction(
+        cast(Engine, FakePostgresEngine()), backend_db.SEED_LOCK_KEY
+    ):
+        pass
+
+    assert any("pg_advisory_xact_lock" in sql for sql in executed_sql)

@@ -126,8 +126,23 @@ function ContactLinkedDealsCard({ deals }: { deals: ContactDetail['deals'] }) {
 
 export function ContactDetailPage({ refreshKey = 0 }: ContactDetailPageProps) {
   const { id } = useParams();
+  return (
+    <ContactDetailContent
+      key={id ?? ''}
+      contactId={Number(id)}
+      refreshKey={refreshKey}
+    />
+  );
+}
+
+function ContactDetailContent({
+  contactId,
+  refreshKey,
+}: {
+  contactId: number;
+  refreshKey: number;
+}) {
   const navigate = useNavigate();
-  const contactId = Number(id);
 
   const [contact, setContact] = useState<ContactDetail | null>(null);
   const [organizations, setOrganizations] = useState<Organization[]>([]);

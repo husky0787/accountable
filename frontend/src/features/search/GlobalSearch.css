@@ -142,6 +142,11 @@
   color: var(--ink-muted);
 }
 
+.global-search-error {
+  margin: 4px;
+  font-size: 13px;
+}
+
 @media (max-width: 1200px) {
   .global-search {
     width: 190px;

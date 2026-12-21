@@ -33,6 +33,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<'supabase' | 'test'>('supabase');
   const adapterRef = useRef<AuthAdapter | null>(null);
   const tokenRef = useRef<string | null>(null);
+  const unsubscribeRef = useRef<(() => void) | null>(null);
+  const mountedRef = useRef(true);
 
   const applySession = useCallback((next: AuthSession | null) => {
     tokenRef.current = next?.accessToken ?? null;
@@ -40,7 +42,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus(next ? 'authenticated' : 'unauthenticated');
   }, []);
 
-  const handleUnauthorized = useCallback(() => {
+  const ensureAdapter = useCallback(async (): Promise<AuthAdapter> => {
+    if (adapterRef.current) {
+      return adapterRef.current;
+    }
+    const config = await api.auth.config();
+    const adapter = createAuthAdapter(config);
+    if (!mountedRef.current) {
+      return adapter;
+    }
+    adapterRef.current = adapter;
+    setMode(adapter.mode);
+    unsubscribeRef.current?.();
+    unsubscribeRef.current = adapter.onSessionChange((nextSession) => {
+      if (mountedRef.current) {
+        applySession(nextSession);
+      }
+    });
+    return adapter;
+  }, [applySession]);
+
+  const handleUnauthorized = useCallback((requestToken: string | null) => {
+    const currentToken = tokenRef.current;
+    if (!currentToken || requestToken !== currentToken) {
+      return;
+    }
     tokenRef.current = null;
     setSession(null);
     setStatus('unauthenticated');
@@ -63,58 +89,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [handleUnauthorized]);
 
   useEffect(() => {
-    let active = true;
-    let unsubscribe: (() => void) | null = null;
+    mountedRef.current = true;
 
-    api.auth
-      .config()
-      .then(async (config) => {
-        if (!active) return;
-        const adapter = createAuthAdapter(config);
-        adapterRef.current = adapter;
-        setMode(adapter.mode);
-        unsubscribe = adapter.onSessionChange((nextSession) => {
-          if (active) {
-            applySession(nextSession);
-          }
-        });
-        const initialSession = await adapter.getSession();
-        if (active) {
+    ensureAdapter()
+      .then((adapter) => adapter.getSession())
+      .then((initialSession) => {
+        if (mountedRef.current) {
           applySession(initialSession);
         }
       })
       .catch(() => {
-        if (active) {
+        if (mountedRef.current) {
           applySession(null);
         }
       });
 
     return () => {
-      active = false;
-      if (unsubscribe) {
-        unsubscribe();
-      }
+      mountedRef.current = false;
+      unsubscribeRef.current?.();
+      unsubscribeRef.current = null;
     };
-  }, [applySession]);
+  }, [applySession, ensureAdapter]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
-      const adapter = adapterRef.current;
+      let adapter = adapterRef.current;
       if (!adapter) {
-        throw new Error('Authentication service is unavailable.');
+        try {
+          adapter = await ensureAdapter();
+        } catch {
+          throw new Error('Authentication service is unavailable.');
+        }
       }
       const nextSession = await adapter.signIn(email, password);
       applySession(nextSession);
     },
-    [applySession],
+    [applySession, ensureAdapter],
   );
 
   const signOut = useCallback(async () => {
     const adapter = adapterRef.current;
-    applySession(null);
     if (adapter) {
       await adapter.signOut();
     }
+    applySession(null);
   }, [applySession]);
 
   const value = useMemo<AuthContextValue>(

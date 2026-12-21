@@ -8,6 +8,7 @@ from sqlalchemy import Connection, Engine, delete, func, insert, select
 
 from backend.db import (
     SAMPLE_DATA_ACTOR,
+    SEED_LOCK_KEY,
     activities,
     contacts,
     create_db_engine,
@@ -15,6 +16,7 @@ from backend.db import (
     inserted_id,
     organizations,
     run_migrations,
+    serialized_write_transaction,
     utcnow,
 )
 
@@ -33,13 +35,17 @@ def _shift_months(base: date, months_delta: int, day: int = 15) -> date:
     return date(year, month, min(day, last_day))
 
 
+def _is_database_empty_conn(conn: Connection) -> bool:
+    for table in (organizations, contacts, deals, activities):
+        count = conn.execute(select(func.count()).select_from(table)).scalar_one()
+        if count > 0:
+            return False
+    return True
+
+
 def _is_database_empty(engine: Engine) -> bool:
     with engine.connect() as conn:
-        for table in (organizations, contacts, deals, activities):
-            count = conn.execute(select(func.count()).select_from(table)).scalar_one()
-            if count > 0:
-                return False
-    return True
+        return _is_database_empty_conn(conn)
 
 
 def _insert_sample_data(conn: Connection) -> None:
@@ -751,9 +757,9 @@ def _insert_sample_data(conn: Connection) -> None:
 def seed_if_empty(engine: Engine) -> bool:
     """Seed the database if all CRM tables are empty. Returns True if seeded."""
     run_migrations(engine)
-    if not _is_database_empty(engine):
-        return False
-    with engine.begin() as conn:
+    with serialized_write_transaction(engine, SEED_LOCK_KEY) as conn:
+        if not _is_database_empty_conn(conn):
+            return False
         _insert_sample_data(conn)
     return True
 

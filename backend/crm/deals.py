@@ -21,12 +21,14 @@ from sqlalchemy import (
 from backend.auth import CurrentUser, get_current_user
 from backend.crm.activities import log_stage_change, serialize_activity
 from backend.db import (
+    PIPELINE_LOCK_KEY,
     activities,
     case_insensitive_contains,
     contacts,
     deals,
     inserted_id,
     organizations,
+    serialized_write_transaction,
     utcnow,
 )
 
@@ -305,7 +307,7 @@ def create_deal(
         else STAGE_DEFAULT_PROBABILITIES[payload.stage]
     )
 
-    with engine.begin() as conn:
+    with serialized_write_transaction(engine, PIPELINE_LOCK_KEY) as conn:
         _validate_deal_links(conn, payload.organization_id, payload.contact_id)
         existing_ids = _stage_deal_ids(conn, payload.stage)
         position = len(existing_ids)
@@ -419,7 +421,7 @@ def update_deal(
     engine = request.app.state.engine
     now = utcnow()
     actor = current_user.display_name
-    with engine.begin() as conn:
+    with serialized_write_transaction(engine, PIPELINE_LOCK_KEY) as conn:
         existing = (
             conn.execute(select(deals).where(deals.c.id == deal_id)).mappings().first()
         )
@@ -506,7 +508,7 @@ def move_deal(
     engine = request.app.state.engine
     now = utcnow()
     actor = current_user.display_name
-    with engine.begin() as conn:
+    with serialized_write_transaction(engine, PIPELINE_LOCK_KEY) as conn:
         existing = (
             conn.execute(select(deals).where(deals.c.id == deal_id)).mappings().first()
         )
@@ -573,7 +575,7 @@ def move_deal(
 @router.delete("/{deal_id}")
 def delete_deal(deal_id: int, request: Request) -> dict:
     engine = request.app.state.engine
-    with engine.begin() as conn:
+    with serialized_write_transaction(engine, PIPELINE_LOCK_KEY) as conn:
         existing = (
             conn.execute(select(deals).where(deals.c.id == deal_id)).mappings().first()
         )

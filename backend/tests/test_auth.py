@@ -3,7 +3,9 @@ from __future__ import annotations
 import io
 import json
 import time
+import urllib.error
 import urllib.request
+from email.message import Message
 from types import SimpleNamespace
 from typing import Annotated, Any
 
@@ -68,6 +70,11 @@ def test_resolve_display_name_priority_order() -> None:
         resolve_display_name("alex@example.com", {"name": "   "}) == "alex@example.com"
     )
     assert resolve_display_name("alex@example.com", None) == "alex@example.com"
+    long_name = "A" * 260
+    assert (
+        len(resolve_display_name("alex@example.com", {"display_name": long_name}))
+        == 255
+    )
 
 
 def test_test_mode_config_login_and_bearer_verification(
@@ -276,3 +283,79 @@ def test_supabase_hs256_fallback_via_user_endpoint(
     assert captured["url"] == f"{supabase_url}/auth/v1/user"
     assert captured["apikey"] == "sb_publishable_demo"
     assert captured["auth"] == f"Bearer {hs_token}"
+
+
+def test_supabase_auth_outages_return_503_not_401(
+    es256_keypair: tuple[ec.EllipticCurvePrivateKey, ec.EllipticCurvePublicKey],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    private_key, _public_key = es256_keypair
+    supabase_url = "https://outage-project.supabase.co"
+    settings = Settings(
+        database_url=None,
+        supabase_url=supabase_url,
+        supabase_publishable_key="sb_publishable_demo",
+        test_auth_enabled=False,
+    )
+
+    class FailingJWKClient:
+        def get_signing_key_from_jwt(self, _token: str) -> Any:
+            raise jwt.PyJWKClientConnectionError("network timeout")
+
+    monkeypatch.setattr(auth, "_get_jwks_client", lambda _url: FailingJWKClient())
+    es_token = jwt.encode(
+        {
+            "sub": "user-123",
+            "email": "maya@example.com",
+            "iss": f"{supabase_url}/auth/v1",
+            "aud": "authenticated",
+            "exp": int(time.time()) + 300,
+        },
+        private_key,
+        algorithm="ES256",
+    )
+    with pytest.raises(auth.HTTPException) as exc_jwks:
+        verify_access_token(es_token, settings)
+    assert exc_jwks.value.status_code == 503
+
+    hs_token = jwt.encode(
+        {"sub": "legacy-42", "email": "sam@example.com"},
+        "ephemeral-unit-test-secret-with-at-least-32-bytes",
+        algorithm="HS256",
+    )
+
+    def raise_502(*_args: Any, **_kwargs: Any) -> Any:
+        raise urllib.error.HTTPError(
+            f"{supabase_url}/auth/v1/user",
+            502,
+            "Bad Gateway",
+            Message(),
+            None,
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", raise_502)
+    with pytest.raises(auth.HTTPException) as exc_502:
+        verify_access_token(hs_token, settings)
+    assert exc_502.value.status_code == 503
+
+    def raise_url_err(*_args: Any, **_kwargs: Any) -> Any:
+        raise urllib.error.URLError("connection refused")
+
+    monkeypatch.setattr(urllib.request, "urlopen", raise_url_err)
+    with pytest.raises(auth.HTTPException) as exc_net:
+        verify_access_token(hs_token, settings)
+    assert exc_net.value.status_code == 503
+
+    def raise_401(*_args: Any, **_kwargs: Any) -> Any:
+        raise urllib.error.HTTPError(
+            f"{supabase_url}/auth/v1/user",
+            401,
+            "Unauthorized",
+            Message(),
+            None,
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", raise_401)
+    with pytest.raises(auth.HTTPException) as exc_401:
+        verify_access_token(hs_token, settings)
+    assert exc_401.value.status_code == 401

@@ -171,6 +171,8 @@ export function GlobalSearch({ debounceMs = 180 }: GlobalSearchProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] =
     useState<GlobalSearchResults>(EMPTY_SEARCH_RESULTS);
+  const [loadedQuery, setLoadedQuery] = useState('');
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -216,6 +218,8 @@ export function GlobalSearch({ debounceMs = 180 }: GlobalSearchProps) {
         .then((data) => {
           if (controller.signal.aborted) return;
           setResults(data);
+          setLoadedQuery(trimmed);
+          setSearchError(null);
           setActiveIndex(-1);
           setLoading(false);
         })
@@ -223,6 +227,13 @@ export function GlobalSearch({ debounceMs = 180 }: GlobalSearchProps) {
           if (controller.signal.aborted) return;
           if (err instanceof DOMException && err.name === 'AbortError') return;
           setResults(EMPTY_SEARCH_RESULTS);
+          setLoadedQuery('');
+          setSearchError(
+            err instanceof Error && err.message
+              ? err.message
+              : 'Unable to search records.',
+          );
+          setActiveIndex(-1);
           setLoading(false);
         });
     }, debounceMs);
@@ -235,11 +246,13 @@ export function GlobalSearch({ debounceMs = 180 }: GlobalSearchProps) {
 
   function handleQueryChange(nextValue: string) {
     setQuery(nextValue);
+    setResults(EMPTY_SEARCH_RESULTS);
+    setLoadedQuery('');
+    setSearchError(null);
+    setActiveIndex(-1);
     if (!nextValue.trim()) {
-      setResults(EMPTY_SEARCH_RESULTS);
       setLoading(false);
       setOpen(false);
-      setActiveIndex(-1);
     } else {
       setLoading(true);
       setOpen(true);
@@ -249,6 +262,8 @@ export function GlobalSearch({ debounceMs = 180 }: GlobalSearchProps) {
   function handleSelect(path: string) {
     setQuery('');
     setResults(EMPTY_SEARCH_RESULTS);
+    setLoadedQuery('');
+    setSearchError(null);
     setOpen(false);
     setActiveIndex(-1);
     navigate(path);
@@ -257,6 +272,8 @@ export function GlobalSearch({ debounceMs = 180 }: GlobalSearchProps) {
   function handleClear() {
     setQuery('');
     setResults(EMPTY_SEARCH_RESULTS);
+    setLoadedQuery('');
+    setSearchError(null);
     setOpen(false);
     setActiveIndex(-1);
     inputRef.current?.focus();
@@ -268,7 +285,15 @@ export function GlobalSearch({ debounceMs = 180 }: GlobalSearchProps) {
       setActiveIndex(-1);
       return;
     }
-    if (!open || flatItems.length === 0) return;
+    if (
+      !open ||
+      loading ||
+      searchError ||
+      loadedQuery !== query.trim() ||
+      flatItems.length === 0
+    ) {
+      return;
+    }
 
     if (event.key === 'ArrowDown') {
       event.preventDefault();
@@ -334,6 +359,10 @@ export function GlobalSearch({ debounceMs = 180 }: GlobalSearchProps) {
         >
           {loading ? (
             <div className="global-search-status">Searching...</div>
+          ) : searchError ? (
+            <div className="error-banner global-search-error" role="alert">
+              {searchError}
+            </div>
           ) : flatItems.length === 0 ? (
             <div className="global-search-empty">No matching records</div>
           ) : (

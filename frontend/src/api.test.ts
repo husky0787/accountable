@@ -115,6 +115,7 @@ describe('api client', () => {
       'Invalid or expired token',
     );
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
+    expect(onUnauthorized).toHaveBeenCalledWith('unit-test-token');
   });
 
   it('extracts string, validation array, and fallback error details', async () => {

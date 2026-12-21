@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, type Deal, type DealDetail } from '../../api';
 import { DealDetailPage } from './DealDetailPage';
@@ -245,5 +245,58 @@ describe('Deals views', () => {
     await waitFor(() =>
       expect(screen.getByText('Deals Home')).toBeInTheDocument(),
     );
+  });
+
+  it('resets DealDetailPage state immediately when navigating to another deal ID', async () => {
+    const deferred: { resolve: ((detail: DealDetail) => void) | null } = {
+      resolve: null,
+    };
+    vi.spyOn(api.deals, 'get').mockImplementation((id) => {
+      if (id === 1) return Promise.resolve(sampleDealDetail);
+      return new Promise<DealDetail>((resolve) => {
+        deferred.resolve = resolve;
+      });
+    });
+    vi.spyOn(api.organizations, 'list').mockResolvedValue([]);
+    vi.spyOn(api.contacts, 'list').mockResolvedValue([]);
+
+    render(
+      <MemoryRouter initialEntries={['/deals/1']}>
+        <Link to="/deals/10">Go to deal 10</Link>
+        <Routes>
+          <Route path="/deals/:id" element={<DealDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Fleet Service' }),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText('Quick value ($)')).toHaveValue(
+      sampleDealDetail.value,
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: 'Go to deal 10' }));
+
+    // Deal 1's form must be cleared immediately while deal 10 is still loading.
+    expect(screen.getByText('Loading deal...')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Quick value ($)')).not.toBeInTheDocument();
+
+    deferred.resolve?.({
+      ...sampleDealDetail,
+      id: 10,
+      name: 'Enterprise Rollout',
+      value: 90000,
+      probability: 50,
+    });
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Enterprise Rollout' }),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText('Quick value ($)')).toHaveValue(90000);
   });
 });

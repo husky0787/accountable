@@ -205,7 +205,7 @@ export interface ActivityPayload {
 }
 
 export type AccessTokenGetter = () => string | null | Promise<string | null>;
-export type UnauthorizedHandler = () => void;
+export type UnauthorizedHandler = (requestToken: string | null) => void;
 
 let accessTokenGetter: AccessTokenGetter | null = null;
 let unauthorizedHandler: UnauthorizedHandler | null = null;
@@ -229,18 +229,20 @@ export interface ApiRequestInit extends RequestInit {
 async function buildRequestHeaders(
   initHeaders: HeadersInit | undefined,
   skipAuth: boolean,
-): Promise<Headers> {
+): Promise<{ headers: Headers; requestToken: string | null }> {
   const headers = new Headers(initHeaders);
   if (!headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
+  let requestToken: string | null = null;
   if (!skipAuth && accessTokenGetter) {
     const token = await accessTokenGetter();
     if (token) {
+      requestToken = token;
       headers.set('Authorization', `Bearer ${token}`);
     }
   }
-  return headers;
+  return { headers, requestToken };
 }
 
 async function extractErrorDetail(response: Response): Promise<string> {
@@ -263,12 +265,15 @@ export async function apiRequest<T>(
   init?: ApiRequestInit,
 ): Promise<T> {
   const { skipAuth = false, headers: initHeaders, ...rest } = init ?? {};
-  const headers = await buildRequestHeaders(initHeaders, skipAuth);
+  const { headers, requestToken } = await buildRequestHeaders(
+    initHeaders,
+    skipAuth,
+  );
   const response = await fetch(path, { ...rest, headers });
 
   if (!response.ok) {
     if (response.status === 401 && !skipAuth && unauthorizedHandler) {
-      unauthorizedHandler();
+      unauthorizedHandler(requestToken);
     }
     throw new Error(await extractErrorDetail(response));
   }

@@ -141,5 +141,11 @@ describe('authClient helpers and adapters', () => {
 
     await adapter.signOut();
     expect(fakeSupabase.auth.signOut).toHaveBeenCalledTimes(1);
+    expect(fakeSupabase.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+
+    fakeSupabase.auth.signOut.mockResolvedValueOnce({
+      error: { message: 'Storage locked' },
+    });
+    await expect(adapter.signOut()).rejects.toThrow('Storage locked');
   });
 });
