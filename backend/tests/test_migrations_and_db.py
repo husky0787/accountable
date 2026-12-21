@@ -4,6 +4,7 @@ import importlib
 import io
 from pathlib import Path
 
+from alembic.config import Config
 from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 from pytest import MonkeyPatch
@@ -17,8 +18,10 @@ from sqlalchemy import (
     insert,
     inspect,
     select,
+    text,
 )
 
+from backend import db as backend_db
 from backend.config import get_settings, load_env_if_allowed
 from backend.db import (
     SAMPLE_DATA_ACTOR,
@@ -26,6 +29,7 @@ from backend.db import (
     case_insensitive_sort_key,
     create_db_engine,
     get_database_url,
+    metadata,
     normalize_database_url,
     organizations,
     run_migrations,
@@ -282,3 +286,34 @@ def test_rls_migration_emits_postgres_ddl_only_for_postgresql() -> None:
         rls_migration.upgrade()
         rls_migration.downgrade()
     assert sqlite_buf.getvalue().strip() == ""
+
+
+def test_unversioned_db_with_attribution_stamps_0002_and_upgrades_to_0003(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    db_file = tmp_path / "unversioned_attributed.db"
+    engine = create_db_engine(f"sqlite:///{db_file.as_posix()}")
+    stamped_revisions: list[str] = []
+    real_stamp = backend_db.command.stamp
+
+    def record_stamp(cfg: Config, revision: str) -> None:
+        stamped_revisions.append(revision)
+        real_stamp(cfg, revision)
+
+    monkeypatch.setattr(backend_db.command, "stamp", record_stamp)
+    try:
+        metadata.create_all(engine)
+        assert "alembic_version" not in set(inspect(engine).get_table_names())
+
+        run_migrations(engine)
+
+        assert stamped_revisions == ["0002_add_attribution_columns"]
+        with engine.connect() as conn:
+            versions = (
+                conn.execute(text("SELECT version_num FROM alembic_version"))
+                .scalars()
+                .all()
+            )
+        assert versions == ["0003_enable_rls"]
+    finally:
+        engine.dispose()

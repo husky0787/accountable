@@ -227,7 +227,11 @@ def run_migrations(engine: Engine, target: str = "head") -> None:
             org_columns = {
                 col["name"] for col in inspector.get_columns("organizations")
             }
-            stamp_rev = "head" if "created_by" in org_columns else "0001_initial_schema"
+            stamp_rev = (
+                "0002_add_attribution_columns"
+                if "created_by" in org_columns
+                else "0001_initial_schema"
+            )
             command.stamp(cfg, stamp_rev)
         command.upgrade(cfg, target)
 
