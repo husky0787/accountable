@@ -151,3 +151,12 @@ def test_dashboard_exact_math_funnel_charts_and_live_updates(
     assert dash2["monthly_series"][-1]["won_revenue"] == 80000.0
     assert dash2["recent_activities"][0]["type"] == "stage_change"
     assert dash2["recent_activities"][0]["description"] == "Moved from Proposal to Won"
+    assert dash2["recent_activities"][0]["created_by"] == "Alex Chen"
+    assert dash2["follow_ups"][0]["created_by"] == "Alex Chen"
+    assert dash2["follow_ups"][0]["updated_by"] == "Alex Chen"
+
+
+def test_dashboard_rejects_unauthenticated_request(
+    unauthenticated_client: TestClient,
+) -> None:
+    assert unauthenticated_client.get("/api/dashboard").status_code == 401

@@ -1,8 +1,8 @@
-Follow these coding guidelines:
+請遵守以下程式碼規範：
 
-- Be thoughtful and careful about naming things so that code is expressive and easy to read
-- Don't comment out unused code; delete it
-- Favor short functions and methods with one purpose
-- Make code readable so that only very short comments are needed, and mostly comment the why
-- Clean abstractions with clear separation of concerns, but don't abstract before it's needed
-- Avoid brittle tests that are tied to implementation specifics
+- 謹慎且用心地命名，讓程式碼具有表達力且易於閱讀
+- 不要把未使用的程式碼註解留著，直接刪除
+- 偏好簡短、職責單一的函式與方法
+- 讓程式碼本身清楚易讀，只需要極簡短的註解，且註解主要說明「為什麼（why）」
+- 維持乾淨的抽象與明確的關注點分離，但不要過早抽象
+- 避免過度綁定實作細節的脆弱測試

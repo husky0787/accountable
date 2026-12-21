@@ -1,4 +1,12 @@
+import os from 'node:os';
+import path from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
+
+export const AUTH_STATE_PATH =
+  process.env.ACCOUNTABLE_E2E_AUTH_STATE ||
+  path.join(os.tmpdir(), 'accountable-e2e-auth-state.json');
+
+export const TEST_AUTH_STORAGE_KEY = 'accountable-test-auth';
 
 export function trackPageErrors(page: Page): { assertClean: () => void } {
   const consoleErrors: string[] = [];
@@ -19,6 +27,49 @@ export function trackPageErrors(page: Page): { assertClean: () => void } {
       expect(pageErrors, `Page errors: ${pageErrors.join('; ')}`).toEqual([]);
     },
   };
+}
+
+export async function signInWithTestUser(
+  page: Page,
+  options: {
+    email: string;
+    password?: string;
+    displayName?: string;
+  },
+): Promise<void> {
+  const password = options.password ?? 'test-password';
+
+  if (!options.displayName) {
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await page.getByLabel('Email').fill(options.email);
+    await page.getByLabel('Password').fill(password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    return;
+  }
+
+  const loginResponse = await page.request.post('/api/auth/test-login', {
+    data: {
+      email: options.email,
+      password,
+      display_name: options.displayName,
+    },
+  });
+  expect(loginResponse.status()).toBe(200);
+  const body = (await loginResponse.json()) as {
+    access_token: string;
+    user: { id: string; email: string; display_name: string };
+  };
+
+  await page.evaluate(
+    ({ key, session }) => {
+      window.localStorage.setItem(key, JSON.stringify(session));
+    },
+    {
+      key: TEST_AUTH_STORAGE_KEY,
+      session: { accessToken: body.access_token, user: body.user },
+    },
+  );
+  await page.reload();
 }
 
 /**

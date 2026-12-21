@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
@@ -150,3 +151,31 @@ def test_pipeline_move_reordering_and_delete_cleanup(client: TestClient) -> None
         f"/api/deals/{future_deal['id']}/move", json={"stage": "Won", "position": 0}
     ).json()
     assert won_moved["close_date"] == date.today().isoformat()
+
+
+def test_deal_attribution_and_stage_change_actor(
+    client: TestClient,
+    auth_headers_for: Callable[[str, str | None], dict[str, str]],
+) -> None:
+    user_b = auth_headers_for("maya@example.com", "Maya Lin")
+
+    deal = client.post(
+        "/api/deals",
+        json={"name": "Multi-User Deal", "stage": "New", "value": 25000},
+    ).json()
+    assert deal["created_by"] == "Alex Chen"
+    assert deal["updated_by"] == "Alex Chen"
+
+    moved = client.patch(
+        f"/api/deals/{deal['id']}/move",
+        json={"stage": "Proposal", "position": 0},
+        headers=user_b,
+    ).json()
+    assert moved["created_by"] == "Alex Chen"
+    assert moved["updated_by"] == "Maya Lin"
+
+    detail = client.get(f"/api/deals/{deal['id']}").json()
+    stage_act = detail["activities"][0]
+    assert stage_act["type"] == "stage_change"
+    assert stage_act["created_by"] == "Maya Lin"
+    assert stage_act["updated_by"] == "Maya Lin"

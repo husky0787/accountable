@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from fastapi.testclient import TestClient
@@ -133,3 +134,45 @@ def test_contact_detail_timeline_and_delete_cleanup(client: TestClient) -> None:
     assert len(deal_after["activities"]) == 1
     assert deal_after["activities"][0]["id"] == shared_act["id"]
     assert deal_after["activities"][0]["contact_id"] is None
+
+
+def test_contact_attribution_and_delete_preserves_related_updated_by(
+    client: TestClient,
+    auth_headers_for: Callable[[str, str | None], dict[str, str]],
+) -> None:
+    user_b = auth_headers_for("maya@example.com", "Maya Lin")
+
+    contact = client.post(
+        "/api/contacts",
+        json={"name": "Jordan Hayes", "created_by": "Fake", "updated_by": "Fake"},
+    ).json()
+    assert contact["created_by"] == "Alex Chen"
+    assert contact["updated_by"] == "Alex Chen"
+
+    updated = client.put(
+        f"/api/contacts/{contact['id']}",
+        json={"job_title": "COO"},
+        headers=user_b,
+    ).json()
+    assert updated["created_by"] == "Alex Chen"
+    assert updated["updated_by"] == "Maya Lin"
+
+    deal = client.post(
+        "/api/deals",
+        json={"name": "Hayes Deal", "contact_id": contact["id"], "value": 9000},
+    ).json()
+    shared = client.post(
+        "/api/activities",
+        json={
+            "type": "note",
+            "description": "Shared note",
+            "contact_id": contact["id"],
+            "deal_id": deal["id"],
+        },
+    ).json()
+    assert shared["created_by"] == "Alex Chen"
+
+    client.delete(f"/api/contacts/{contact['id']}", headers=user_b)
+    deal_after = client.get(f"/api/deals/{deal['id']}").json()
+    assert deal_after["updated_by"] == "Alex Chen"
+    assert deal_after["activities"][0]["updated_by"] == "Alex Chen"

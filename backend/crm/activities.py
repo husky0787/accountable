@@ -3,10 +3,11 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import Connection, delete, insert, select, update
 
+from backend.auth import CurrentUser, get_current_user
 from backend.db import activities, contacts, deals, inserted_id, utcnow
 
 ACTIVITY_TYPES = ("note", "call", "email", "stage_change")
@@ -15,7 +16,11 @@ MANUAL_ACTIVITY_TYPES = ("note", "call", "email")
 ActivityType = Literal["note", "call", "email", "stage_change"]
 ManualActivityType = Literal["note", "call", "email"]
 
-router = APIRouter(prefix="/api/activities", tags=["activities"])
+router = APIRouter(
+    prefix="/api/activities",
+    tags=["activities"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 def _to_naive_utc(dt: datetime) -> datetime:
@@ -92,6 +97,8 @@ def serialize_activity(
         "follow_up_date": follow_up_date.isoformat() if follow_up_date else None,
         "follow_up_done": follow_up_done,
         "is_overdue": is_overdue,
+        "created_by": row["created_by"],
+        "updated_by": row["updated_by"],
         "created_at": row["created_at"].isoformat(),
         "updated_at": row["updated_at"].isoformat(),
     }
@@ -104,6 +111,7 @@ def log_stage_change(
     contact_id: int | None,
     old_stage: str,
     new_stage: str,
+    actor: str,
 ) -> dict:
     """Insert an automatic stage_change activity inside an existing transaction."""
     now = utcnow()
@@ -117,6 +125,8 @@ def log_stage_change(
             deal_id=deal_id,
             follow_up_date=None,
             follow_up_done=False,
+            created_by=actor,
+            updated_by=actor,
             created_at=now,
             updated_at=now,
         )
@@ -170,9 +180,12 @@ def _validate_links(
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_activity(payload: ActivityCreate, request: Request) -> dict:
+def create_activity(
+    payload: ActivityCreate, request: Request, current_user: CurrentUser
+) -> dict:
     engine = request.app.state.engine
     now = utcnow()
+    actor = current_user.display_name
     occurred_at = (
         _to_naive_utc(payload.occurred_at) if payload.occurred_at is not None else now
     )
@@ -188,6 +201,8 @@ def create_activity(payload: ActivityCreate, request: Request) -> dict:
                 deal_id=payload.deal_id,
                 follow_up_date=payload.follow_up_date,
                 follow_up_done=payload.follow_up_done,
+                created_by=actor,
+                updated_by=actor,
                 created_at=now,
                 updated_at=now,
             )
@@ -200,7 +215,10 @@ def create_activity(payload: ActivityCreate, request: Request) -> dict:
 
 @router.put("/{activity_id}")
 def update_activity(
-    activity_id: int, payload: ActivityUpdate, request: Request
+    activity_id: int,
+    payload: ActivityUpdate,
+    request: Request,
+    current_user: CurrentUser,
 ) -> dict:
     engine = request.app.state.engine
     now = utcnow()
@@ -221,7 +239,7 @@ def update_activity(
             )
 
         fields = payload.model_fields_set
-        values: dict = {"updated_at": now}
+        values: dict = {"updated_at": now, "updated_by": current_user.display_name}
 
         if "type" in fields and payload.type is not None:
             values["type"] = payload.type

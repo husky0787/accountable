@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
@@ -125,3 +126,31 @@ def test_activities_security_and_utc_normalization(client: TestClient) -> None:
     )
     assert tz_act.status_code == 201
     assert tz_act.json()["occurred_at"] == "2026-06-15T10:00:00"
+
+
+def test_activity_attribution_on_create_and_followup_toggle(
+    client: TestClient,
+    auth_headers_for: Callable[[str, str | None], dict[str, str]],
+) -> None:
+    user_b = auth_headers_for("maya@example.com", "Maya Lin")
+    contact = client.post("/api/contacts", json={"name": "Robin Park"}).json()
+
+    created = client.post(
+        "/api/activities",
+        json={
+            "type": "call",
+            "description": "Intro call",
+            "contact_id": contact["id"],
+            "follow_up_date": date.today().isoformat(),
+        },
+    ).json()
+    assert created["created_by"] == "Alex Chen"
+    assert created["updated_by"] == "Alex Chen"
+
+    toggled = client.put(
+        f"/api/activities/{created['id']}",
+        json={"follow_up_done": True},
+        headers=user_b,
+    ).json()
+    assert toggled["created_by"] == "Alex Chen"
+    assert toggled["updated_by"] == "Maya Lin"

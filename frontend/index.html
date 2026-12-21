@@ -5,16 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
       (() => {
-        let theme = 'light';
+        let pref = 'system';
         try {
-          if (window.localStorage.getItem('accountable-theme') === 'dark') {
-            theme = 'dark';
+          const stored = window.localStorage.getItem('accountable-theme');
+          if (stored === 'light' || stored === 'dark' || stored === 'system') {
+            pref = stored;
           }
         } catch {
-          // Ignore storage errors and keep default light mode
+          // Ignore storage errors and keep default system preference
         }
-        document.documentElement.dataset.theme = theme;
-        document.documentElement.style.colorScheme = theme;
+        const prefersDark =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const resolved =
+          pref === 'system' ? (prefersDark ? 'dark' : 'light') : pref;
+        document.documentElement.dataset.theme = resolved;
+        document.documentElement.style.colorScheme = resolved;
       })();
     </script>
     <link

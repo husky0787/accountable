@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,8 @@ const sampleOrgs: Organization[] = [
     notes: 'Regional freight',
     contacts_count: 2,
     deals_count: 3,
+    created_by: 'Alex Chen',
+    updated_by: 'Maya Lin',
     created_at: '2026-01-01T00:00:00',
     updated_at: '2026-01-01T00:00:00',
   },
@@ -32,6 +34,8 @@ const sampleOrgDetail: OrganizationDetail = {
       organization_id: 1,
       organization_name: 'Northwind Logistics',
       status: 'customer',
+      created_by: 'Sample data',
+      updated_by: 'Sample data',
       created_at: '2026-01-01T00:00:00',
       updated_at: '2026-01-01T00:00:00',
     },
@@ -51,6 +55,8 @@ const sampleOrgDetail: OrganizationDetail = {
       close_date: '2026-01-01',
       is_overdue: true,
       position: 0,
+      created_by: 'Sample data',
+      updated_by: 'Sample data',
     },
   ],
 };
@@ -60,7 +66,7 @@ describe('Organizations views', () => {
     vi.restoreAllMocks();
   });
 
-  it('lists, validates, creates, edits, and deletes organizations', async () => {
+  it('lists, validates, and creates organizations', async () => {
     const user = userEvent.setup();
     vi.spyOn(api.organizations, 'list').mockResolvedValue(sampleOrgs);
     const createOrg = vi.spyOn(api.organizations, 'create').mockResolvedValue({
@@ -68,6 +74,50 @@ describe('Organizations views', () => {
       id: 2,
       name: 'Helios Mfg',
     });
+
+    render(
+      <MemoryRouter>
+        <OrganizationsPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('Northwind Logistics')).toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'New organization' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Create organization' }),
+    );
+    expect(
+      screen.getByText('Organization name is required.'),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Helios Mfg' },
+    });
+    fireEvent.change(screen.getByLabelText('Website'), {
+      target: { value: 'ftp://bad.example.com' },
+    });
+    await user.click(
+      screen.getByRole('button', { name: 'Create organization' }),
+    );
+    expect(
+      screen.getByText('Website must start with http:// or https://.'),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Website'), {
+      target: { value: 'https://helios.example.com' },
+    });
+    await user.click(
+      screen.getByRole('button', { name: 'Create organization' }),
+    );
+    await waitFor(() => expect(createOrg).toHaveBeenCalledTimes(1));
+  });
+
+  it('edits and deletes organizations with impact counts', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api.organizations, 'list').mockResolvedValue(sampleOrgs);
     const updateOrg = vi
       .spyOn(api.organizations, 'update')
       .mockResolvedValue(sampleOrgs[0]);
@@ -88,35 +138,6 @@ describe('Organizations views', () => {
       expect(screen.getByText('Northwind Logistics')).toBeInTheDocument(),
     );
 
-    // Create flow with validation
-    await user.click(screen.getByRole('button', { name: 'New organization' }));
-    await user.click(
-      screen.getByRole('button', { name: 'Create organization' }),
-    );
-    expect(
-      screen.getByText('Organization name is required.'),
-    ).toBeInTheDocument();
-
-    await user.type(screen.getByLabelText('Name'), 'Helios Mfg');
-    await user.type(screen.getByLabelText('Website'), 'ftp://bad.example.com');
-    await user.click(
-      screen.getByRole('button', { name: 'Create organization' }),
-    );
-    expect(
-      screen.getByText('Website must start with http:// or https://.'),
-    ).toBeInTheDocument();
-
-    await user.clear(screen.getByLabelText('Website'));
-    await user.type(
-      screen.getByLabelText('Website'),
-      'https://helios.example.com',
-    );
-    await user.click(
-      screen.getByRole('button', { name: 'Create organization' }),
-    );
-    await waitFor(() => expect(createOrg).toHaveBeenCalledTimes(1));
-
-    // Edit flow
     await user.click(
       screen.getByRole('button', { name: 'Edit Northwind Logistics' }),
     );
@@ -125,7 +146,6 @@ describe('Organizations views', () => {
       expect(updateOrg).toHaveBeenCalledWith(1, expect.any(Object)),
     );
 
-    // Delete flow with impact counts
     await user.click(
       screen.getByRole('button', { name: 'Delete Northwind Logistics' }),
     );
@@ -169,6 +189,10 @@ describe('Organizations views', () => {
     expect(screen.getByText('Hannah Lindqvist')).toBeInTheDocument();
     expect(screen.getByText('Midwest Hub')).toBeInTheDocument();
     expect(screen.getByText('Overdue')).toBeInTheDocument();
+    expect(screen.getByText('Added by')).toBeInTheDocument();
+    expect(screen.getByText('Alex Chen')).toBeInTheDocument();
+    expect(screen.getByText('Last updated by')).toBeInTheDocument();
+    expect(screen.getByText('Maya Lin')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     await user.click(

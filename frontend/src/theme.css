@@ -265,8 +265,24 @@ textarea {
   flex-shrink: 0;
 }
 
-.theme-toggle {
-  white-space: nowrap;
+@media (max-width: 1360px) {
+  .brand-tagline {
+    display: none;
+  }
+
+  .topbar {
+    gap: 16px;
+    padding: 12px 18px;
+  }
+
+  .nav-link {
+    padding: 7px 13px;
+  }
+}
+
+.timeline-actor {
+  color: var(--ink-muted);
+  font-weight: 500;
 }
 
 /* Section Headers */

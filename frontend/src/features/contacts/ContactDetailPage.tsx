@@ -67,6 +67,14 @@ function ContactDetailsCard({ contact }: { contact: ContactDetail }) {
           <span className="meta-label">Job title</span>
           <span className="meta-value">{contact.job_title ?? '—'}</span>
         </div>
+        <div className="meta-row">
+          <span className="meta-label">Added by</span>
+          <span className="meta-value">{contact.created_by}</span>
+        </div>
+        <div className="meta-row">
+          <span className="meta-label">Last updated by</span>
+          <span className="meta-value">{contact.updated_by}</span>
+        </div>
       </div>
     </section>
   );
@@ -118,8 +126,23 @@ function ContactLinkedDealsCard({ deals }: { deals: ContactDetail['deals'] }) {
 
 export function ContactDetailPage({ refreshKey = 0 }: ContactDetailPageProps) {
   const { id } = useParams();
+  return (
+    <ContactDetailContent
+      key={id ?? ''}
+      contactId={Number(id)}
+      refreshKey={refreshKey}
+    />
+  );
+}
+
+function ContactDetailContent({
+  contactId,
+  refreshKey,
+}: {
+  contactId: number;
+  refreshKey: number;
+}) {
   const navigate = useNavigate();
-  const contactId = Number(id);
 
   const [contact, setContact] = useState<ContactDetail | null>(null);
   const [organizations, setOrganizations] = useState<Organization[]>([]);

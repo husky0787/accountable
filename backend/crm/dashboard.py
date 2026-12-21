@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy import and_, asc, desc, select
 
+from backend.auth import get_current_user
 from backend.crm.activities import serialize_activity
 from backend.crm.deals import OPEN_STAGES, STAGE_DEFAULT_PROBABILITIES, is_deal_overdue
 from backend.db import activities, contacts, deals
@@ -25,7 +26,11 @@ MONTH_ABBR = (
     "Dec",
 )
 
-router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
+router = APIRouter(
+    prefix="/api/dashboard",
+    tags=["dashboard"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 def _last_six_months(today: date) -> list[tuple[int, int, str, str]]:

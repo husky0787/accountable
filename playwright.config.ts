@@ -8,6 +8,9 @@ const webPort = process.env.ACCOUNTABLE_WEB_PORT || '5179';
 const testDbPath =
   process.env.ACCOUNTABLE_DB_PATH ||
   path.join(os.tmpdir(), `accountable-e2e-${process.pid}.db`);
+const authStatePath =
+  process.env.ACCOUNTABLE_E2E_AUTH_STATE ||
+  path.join(os.tmpdir(), 'accountable-e2e-auth-state.json');
 
 function detectBrowserChannel(): 'chrome' | 'msedge' | undefined {
   if (process.env.PLAYWRIGHT_CHANNEL) {
@@ -66,6 +69,27 @@ export default defineConfig({
     trace: 'retain-on-failure',
     ...(channel ? { channel } : {}),
   },
+  projects: [
+    {
+      name: 'setup',
+      testMatch: /auth\.setup\.ts/,
+    },
+    {
+      name: 'unauthenticated',
+      testMatch: /auth\.spec\.ts/,
+      use: {
+        storageState: { cookies: [], origins: [] },
+      },
+    },
+    {
+      name: 'authenticated',
+      testIgnore: [/auth\.setup\.ts/, /auth\.spec\.ts/],
+      dependencies: ['setup'],
+      use: {
+        storageState: authStatePath,
+      },
+    },
+  ],
   webServer: [
     {
       command: `uv run uvicorn backend.main:app --host 127.0.0.1 --port ${apiPort}`,
@@ -75,7 +99,11 @@ export default defineConfig({
       env: {
         ...process.env,
         DATABASE_URL: '',
+        SUPABASE_URL: '',
+        SUPABASE_PUBLISHABLE_KEY: '',
         ACCOUNTABLE_DB_PATH: testDbPath,
+        ACCOUNTABLE_TEST_AUTH: '1',
+        ACCOUNTABLE_IGNORE_DOTENV: '1',
       },
     },
     {

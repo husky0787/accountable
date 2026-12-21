@@ -19,8 +19,10 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     testTimeout: 15000,
+    pool: 'threads',
+    maxWorkers: 4,
     setupFiles: ['./src/test/setup.ts'],
-    css: true,
+    css: false,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'text-summary'],

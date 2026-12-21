@@ -20,6 +20,8 @@ const sampleDeals: Deal[] = [
     close_date: '2026-10-01',
     is_overdue: false,
     position: 0,
+    created_by: 'Sample data',
+    updated_by: 'Sample data',
   },
   {
     id: 2,
@@ -35,6 +37,8 @@ const sampleDeals: Deal[] = [
     close_date: '2026-01-05',
     is_overdue: true,
     position: 0,
+    created_by: 'Sample data',
+    updated_by: 'Sample data',
   },
   {
     id: 3,
@@ -50,6 +54,8 @@ const sampleDeals: Deal[] = [
     close_date: '2026-02-15',
     is_overdue: false,
     position: 0,
+    created_by: 'Sample data',
+    updated_by: 'Sample data',
   },
 ];
 

@@ -171,6 +171,7 @@ function TimelineItemRow({
         <div className="timeline-meta">
           <ActivityTypeBadge type={item.type} />
           <span className="mono">{formatTimestamp(item.occurred_at)}</span>
+          <span className="timeline-actor">{item.created_by}</span>
           {showDealLink && (
             <Link to={`/deals/${item.deal_id}`} className="record-link">
               {item.deal_name}

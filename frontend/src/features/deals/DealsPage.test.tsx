@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, type Deal, type DealDetail } from '../../api';
 import { DealDetailPage } from './DealDetailPage';
@@ -23,6 +23,8 @@ const sampleDeals: Deal[] = [
     position: 0,
     activities_count: 3,
     sole_activities_count: 1,
+    created_by: 'Alex Chen',
+    updated_by: 'Maya Lin',
   },
 ];
 
@@ -56,6 +58,8 @@ const sampleDealDetail: DealDetail = {
       follow_up_date: null,
       follow_up_done: false,
       is_overdue: false,
+      created_by: 'Sample data',
+      updated_by: 'Sample data',
       created_at: '2026-12-01T10:00:00',
       updated_at: '2026-12-01T10:00:00',
     },
@@ -67,7 +71,7 @@ describe('Deals views', () => {
     vi.restoreAllMocks();
   });
 
-  it('lists, creates, edits, and deletes deals with activity impact counts', async () => {
+  it('lists and creates deals', async () => {
     const user = userEvent.setup();
     vi.spyOn(api.deals, 'list').mockResolvedValue(sampleDeals);
     vi.spyOn(api.organizations, 'list').mockResolvedValue([]);
@@ -75,6 +79,31 @@ describe('Deals views', () => {
     const createDeal = vi
       .spyOn(api.deals, 'create')
       .mockResolvedValue(sampleDeals[0]);
+
+    render(
+      <MemoryRouter>
+        <DealsPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('Fleet Service')).toBeInTheDocument(),
+    );
+    expect(screen.getByText('Overdue')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'New deal' }));
+    fireEvent.change(screen.getByLabelText('Deal name'), {
+      target: { value: 'New Deal' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Create deal' }));
+    await waitFor(() => expect(createDeal).toHaveBeenCalledTimes(1));
+  });
+
+  it('edits and deletes deals with activity impact counts', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api.deals, 'list').mockResolvedValue(sampleDeals);
+    vi.spyOn(api.organizations, 'list').mockResolvedValue([]);
+    vi.spyOn(api.contacts, 'list').mockResolvedValue([]);
     const updateDeal = vi
       .spyOn(api.deals, 'update')
       .mockResolvedValue(sampleDeals[0]);
@@ -94,12 +123,6 @@ describe('Deals views', () => {
     await waitFor(() =>
       expect(screen.getByText('Fleet Service')).toBeInTheDocument(),
     );
-    expect(screen.getByText('Overdue')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'New deal' }));
-    await user.type(screen.getByLabelText('Deal name'), 'New Deal');
-    await user.click(screen.getByRole('button', { name: 'Create deal' }));
-    await waitFor(() => expect(createDeal).toHaveBeenCalledTimes(1));
 
     await user.click(
       screen.getByRole('button', { name: 'Edit Fleet Service' }),
@@ -144,6 +167,11 @@ describe('Deals views', () => {
         screen.getByRole('heading', { name: 'Fleet Service' }),
       ).toBeInTheDocument(),
     );
+    expect(screen.getByText('Added by')).toBeInTheDocument();
+    expect(screen.getByText('Alex Chen')).toBeInTheDocument();
+    expect(screen.getByText('Last updated by')).toBeInTheDocument();
+    expect(screen.getByText('Maya Lin')).toBeInTheDocument();
+    expect(screen.getByText('Sample data')).toBeInTheDocument();
 
     await user.selectOptions(
       screen.getByLabelText('Quick stage update'),
@@ -153,10 +181,12 @@ describe('Deals views', () => {
       expect(updateDeal).toHaveBeenCalledWith(1, { stage: 'Negotiation' }),
     );
 
-    await user.clear(screen.getByLabelText('Quick value ($)'));
-    await user.type(screen.getByLabelText('Quick value ($)'), '60000');
-    await user.clear(screen.getByLabelText('Quick prob (%)'));
-    await user.type(screen.getByLabelText('Quick prob (%)'), '80');
+    fireEvent.change(screen.getByLabelText('Quick value ($)'), {
+      target: { value: '60000' },
+    });
+    fireEvent.change(screen.getByLabelText('Quick prob (%)'), {
+      target: { value: '80' },
+    });
     await user.click(screen.getByRole('button', { name: 'Update' }));
 
     await waitFor(() =>
@@ -167,8 +197,7 @@ describe('Deals views', () => {
     );
 
     const probInput = screen.getByLabelText('Quick prob (%)');
-    await user.clear(probInput);
-    await user.type(probInput, '150');
+    fireEvent.change(probInput, { target: { value: '150' } });
     fireEvent.submit(probInput.closest('form')!);
     expect(
       screen.getByText('Probability must be between 0 and 100.'),
@@ -205,11 +234,69 @@ describe('Deals views', () => {
         screen.getByRole('heading', { name: 'Fleet Service' }),
       ).toBeInTheDocument(),
     );
+    expect(screen.getByText('Added by')).toBeInTheDocument();
+    expect(screen.getByText('Alex Chen')).toBeInTheDocument();
+    expect(screen.getByText('Last updated by')).toBeInTheDocument();
+    expect(screen.getByText('Maya Lin')).toBeInTheDocument();
+    expect(screen.getByText('Sample data')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     await user.click(screen.getByRole('button', { name: 'Delete deal' }));
     await waitFor(() => expect(deleteDeal).toHaveBeenCalledWith(1));
     await waitFor(() =>
       expect(screen.getByText('Deals Home')).toBeInTheDocument(),
     );
+  });
+
+  it('resets DealDetailPage state immediately when navigating to another deal ID', async () => {
+    const deferred: { resolve: ((detail: DealDetail) => void) | null } = {
+      resolve: null,
+    };
+    vi.spyOn(api.deals, 'get').mockImplementation((id) => {
+      if (id === 1) return Promise.resolve(sampleDealDetail);
+      return new Promise<DealDetail>((resolve) => {
+        deferred.resolve = resolve;
+      });
+    });
+    vi.spyOn(api.organizations, 'list').mockResolvedValue([]);
+    vi.spyOn(api.contacts, 'list').mockResolvedValue([]);
+
+    render(
+      <MemoryRouter initialEntries={['/deals/1']}>
+        <Link to="/deals/10">Go to deal 10</Link>
+        <Routes>
+          <Route path="/deals/:id" element={<DealDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Fleet Service' }),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText('Quick value ($)')).toHaveValue(
+      sampleDealDetail.value,
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: 'Go to deal 10' }));
+
+    // Deal 1's form must be cleared immediately while deal 10 is still loading.
+    expect(screen.getByText('Loading deal...')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Quick value ($)')).not.toBeInTheDocument();
+
+    deferred.resolve?.({
+      ...sampleDealDetail,
+      id: 10,
+      name: 'Enterprise Rollout',
+      value: 90000,
+      probability: 50,
+    });
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Enterprise Rollout' }),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText('Quick value ($)')).toHaveValue(90000);
   });
 });
