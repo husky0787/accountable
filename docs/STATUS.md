@@ -37,7 +37,7 @@
 
   清空所有資料表並還原初始範例資料（6 筆 organizations、12 筆 contacts、18 筆涵蓋 6 個階段的 deals，以及 22 筆含即將到期與逾期跟進事項的 activities）。
 
-- **執行全部測試（後端 `pytest` + 前端 `vitest` + Playwright E2E，單元測試覆蓋率 >= 80%）**：
+- **執行全部測試（hooks `node:test` + 後端 `pytest` + 前端 `vitest` + Playwright E2E，單元測試覆蓋率 >= 80%）**：
 
   ```bash
   npm test
@@ -83,7 +83,7 @@
   - 加入 `lefthook` pre-commit hook（[lefthook.yml](../lefthook.yml)，於 `npm install`／`prepare` 自動安裝），對已暫存的前後端檔案執行格式化與 `eslint`、`ruff check`、`tsc`、`ty check` 以及暫存區 `gitleaks`（不執行測試）。
   - 於 [.agents/hooks.json](../.agents/hooks.json) 加入 Antigravity 代理 hooks（實作於 [scripts/agent-hooks.mjs](../scripts/agent-hooks.mjs)）：`PreToolUse`（`scripts/agent-guard-env.mjs`）阻擋任何針對 `.env` 的編輯與終端指令；`Stop`（`scripts/agent-check-on-stop.mjs`）於回合結束時執行 `npm run check:quick`，失敗時每回合最多阻擋一次。
 - **CI 工作流程（`harness` 分支）**：
-  - 新增 [.github/workflows/ci.yml](../.github/workflows/ci.yml)，以單一 `check` 工作在每次 push 至任一分支時於 `ubuntu-latest` 執行：先跨 git 歷史與工作區跑 `gitleaks`，再安裝 Node 24（`actions/setup-node@v7.2.0`）與最新版 `uv`（`astral-sh/setup-uv@v10.4.2`），最後使用內建 Google Chrome 執行 `npm run check`，失敗時上傳 Playwright 報告（`playwright-report/` 與 `test-results/`）。
+  - 新增 [.github/workflows/ci.yml](../.github/workflows/ci.yml)，以單一 `check` 工作在每次 push 至任一分支時於 `ubuntu-latest` 執行：先跨 git 歷史與工作區跑 `gitleaks`，再安裝 Node 24（`actions/setup-node@v7.2.0`）與最新版 `uv`（`astral-sh/setup-uv@v10.4.2`），最後執行檢查（原為 `npm run check` 含 Playwright 報告上傳；後已調整為 `npm run check:quick`，本機則以 `npm test`／`npm run check` 執行 Playwright E2E）。
   - 更新 [backend/tests/conftest.py](../backend/tests/conftest.py)（`pytest_configure`），在全新檢出環境下先建立 `--basetemp=.pytest_cache/tmp` 的上層目錄。
   - 更新 [e2e/activities-and-persistence.spec.ts](../e2e/activities-and-persistence.spec.ts)，在 SPA 導覽點擊後等待 `Deals` 與交易詳細頁標題出現，避免過場時誤配連結。
 - **護欄改進循環（`harness` 分支）**：
@@ -122,3 +122,7 @@
   - **審查修正（`multi-user` 分支）**：
     - 更新 [render.yaml](../render.yaml) 的 `startCommand` 加上 `--no-sync`（`uv run --no-sync uvicorn ...`），避免 Render 容器啟動時重新同步 `dev` 依賴套件。
     - 修正 [backend/db.py](../backend/db.py) 的 `run_migrations` 未版本化資料庫對齊邏輯，當已有 `created_by` 欄位時改為 stamp 至 `0002_add_attribution_columns`（而非 `"head"`），確保後續會執行 `0003_enable_rls` 啟用 RLS，並於 [test_migrations_and_db.py](../backend/tests/test_migrations_and_db.py) 補上回歸測試。
+  - **護欄改進（`multi-user` 分支，依 `docs/IMPROVE.md`）**：
+    - 更新 [scripts/test.mjs](../scripts/test.mjs)：為每次測試執行配置獨立的 `pytest` `--basetemp`、`COVERAGE_FILE` 與 `vitest` `--coverage.reportsDirectory` 並於結束時清理，消除多個代理／`Stop` hook 與背景測試同時執行時在 Windows 搶用 `.pytest_cache/tmp`、`.coverage` 或 `frontend/coverage/.tmp` 的衝突；同時納入 `node --test scripts/agent-hooks.test.mjs`，讓護欄 hooks 單元測試自動納入 `npm test`、`npm run check:quick` 與 CI。
+    - 將 [.github/workflows/ci.yml](../.github/workflows/ci.yml) 與 `main` 同步為 `npm run check:quick`（移除 Playwright 報告上傳步驟），並清理 [pyproject.toml](../pyproject.toml) 過時的 `local-first` 描述。
+    - 更新 [AGENTS.md](../AGENTS.md)（補充 CI 僅執行 `npm run check:quick`、單元測試 < 1 秒與 `npm run dev:test-auth` 離線瀏覽器檢查流程）、[REVIEW.md](REVIEW.md)（補上 migration 升級鏈、部署建置／啟動一致性與 Postgres `public` 資料表 RLS 檢查規則）以及 [IMPROVE.md](IMPROVE.md)（將部署／外部服務實測、子代理／hooks 互動與 `main` 同步檢核納入改進流程）。

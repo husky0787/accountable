@@ -1,7 +1,7 @@
 [project]
 name = "accountable-backend"
 version = "0.1.0"
-description = "Accountable local-first Sales CRM backend"
+description = "Accountable Sales CRM backend"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.14.0",
